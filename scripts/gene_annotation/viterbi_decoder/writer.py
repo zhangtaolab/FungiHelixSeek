@@ -1,4 +1,4 @@
-"""Native GFF3 writer for the rich :class:`plant_decoder.model.Gene` model.
+"""Native GFF3 writer for the rich :class:`viterbi_decoder.model.Gene` model.
 
 Decoder coordinates are half-open 0-based ``[start, end)``; GFF3 is 1-based
 inclusive, so this boundary converts ``[start, end)`` to ``start + 1 .. end``.

@@ -7,13 +7,13 @@ re-tuned without re-running GPU inference:
   predict   sliding-window inference (window 8192) on both strands with
             overlap averaging when stride < window; per-contig probability
             npz cached under --probs-dir
-  decode    selectable decoder -> raw GFF3. The default --decoder repair is a
-            vendored Plant-compatible 5-class Viterbi plus terminal ORF
-            repair; --decoder viterbi and --decoder orf are also available.
-            --decoder hmm selects the legacy 15-state phase-aware HMM
-            Viterbi (GT/GC/AT..AG splice hard constraints, empirical
-            intron/exon length priors, split-gene rescue). Gene-span padding
-            (--pad) defaults to 200 for hmm and 0 for the Plant decoders
+  decode    selectable decoder -> raw GFF3. The default --decoder hmm is the
+            15-state phase-aware HMM Viterbi (GT/GC/AT..AG splice hard
+            constraints, empirical intron/exon length priors, split-gene
+            rescue). --decoder repair (bundled 5-class Viterbi plus terminal
+            ORF repair), --decoder viterbi and --decoder orf are also
+            available. Gene-span padding (--pad) defaults to 200 for hmm and
+            0 for the Viterbi decoders
   out       final GFF3 with gene / mRNA / exon / CDS / UTR features
 
 Usage (from the repo root):
@@ -115,12 +115,16 @@ def _decode_contig_task(task):
         rev_phase = decode_core._array(z, "rev_phase", length,
                                        decode_core.N_PHASE, 1.0 / decode_core.N_PHASE)
         rev_bnd = decode_core._array(z, "rev_bnd", length, None, 0.0)
+    hmm = opts.get("hmm", {})
     return decode_core.decode_contig(
         name, seq, fwd17, fwd_phase, fwd_bnd,
         p17_r=rev17, p_phase_r=rev_phase, p_bnd_r=rev_bnd,
         decoder=opts["decoder"],
         len_prior=opts.get("len_prior", True),
         rescue=opts.get("rescue", True),
+        phase_floor=hmm.get("phase_floor", 0.0),
+        overlap_policy=hmm.get("overlap_policy", "select"),
+        hmm_legacy=hmm.get("legacy", False),
         **opts.get("config", {}),
     )
 
@@ -148,6 +152,11 @@ def run_decode(args, probs_dir: Path, raw_out: Path) -> None:
         "len_prior": True,
         "rescue": True,
         "length_priors": getattr(args, "length_priors", None),
+        "hmm": {
+            "phase_floor": getattr(args, "phase_floor", 0.0625),
+            "overlap_policy": getattr(args, "overlap_policy", "keep"),
+            "legacy": getattr(args, "hmm_legacy", False),
+        },
         "config": {
             "prior": args.prior,
             "intergenic_boost": args.intergenic_boost,
@@ -215,17 +224,17 @@ def main() -> None:
     ap.add_argument("--window-size", type=int, default=8192,
                     help="inference window (= model max positions)")
     ap.add_argument("--decoder", choices=("repair", "viterbi", "orf", "hmm"),
-                    default="repair",
-                    help="repair | viterbi | orf use the Plant decoder; hmm is "
-                         "the legacy Fungi HMM (default repair)")
-    ap.add_argument("--prior", choices=("fungi", "plant"), default="fungi",
-                    help="transition prior for the Plant decoders (default fungi)")
+                    default="hmm",
+                    help="hmm = 15-state phase-aware Fungi HMM (default); "
+                         "repair | viterbi | orf use the 5-class Viterbi decoder")
+    ap.add_argument("--prior", choices=("fungi", "reference"), default="fungi",
+                    help="transition prior for the Viterbi decoders (default fungi)")
     ap.add_argument("--intergenic-boost", type=float, default=0.0,
-                    help="Plant Viterbi intergenic score boost (default 0)")
+                    help="Viterbi intergenic score boost (default 0)")
     ap.add_argument("--viterbi-alpha", type=float, default=0.0,
-                    help="Plant Viterbi transition smoothing alpha (default 0)")
+                    help="Viterbi transition smoothing alpha (default 0)")
     ap.add_argument("--genic-threshold", type=float, default=0.25,
-                    help="Plant Viterbi genic probability threshold (default 0.25)")
+                    help="Viterbi genic probability threshold (default 0.25)")
     ap.add_argument("--single-exon-prob", type=float, default=0.7,
                     help="minimum confidence for a single-exon gene (default 0.7)")
     ap.add_argument("--single-exon-min-cds", type=int, default=200,
@@ -242,6 +251,19 @@ def main() -> None:
     ap.add_argument("--pad", type=int, default=None,
                     help="gene-span padding bp, gap-capped between neighbours "
                          "(default 200 for --decoder hmm, else 0)")
+    ap.add_argument("--phase-floor", type=float, default=None,
+                    help="hmm only: constant added to every phase probability "
+                         "before decoding (default 0.0625; 0 leaves the cached "
+                         "softmax untouched). Ignored by Viterbi decoders")
+    ap.add_argument("--overlap-policy", choices=("select", "keep"),
+                    default=None,
+                    help="hmm only: keep = retain both strands' genes even "
+                         "when they overlap (default); select = greedy "
+                         "non-overlapping genes scored on their own strand")
+    ap.add_argument("--hmm-legacy", action="store_true",
+                    help="hmm only: reproduce the historical HMM output "
+                         "byte-for-byte (phase floor 0, forward-strand "
+                         "scoring, swapped u5/u3 mirroring)")
     ap.add_argument("--device", default="auto",
                     help="auto | cuda:0 | mps | cpu (default auto)")
     ap.add_argument("--processes", type=int, default=5,
@@ -258,6 +280,18 @@ def main() -> None:
         ap.error("--stride must be <= --window-size")
     if args.pad is None:
         args.pad = 200 if args.decoder == "hmm" else 0
+
+    if args.hmm_legacy:
+        if args.phase_floor is not None or args.overlap_policy is not None:
+            ap.error("--hmm-legacy cannot be combined with --phase-floor or "
+                     "--overlap-policy")
+        args.phase_floor = 0.0
+        args.overlap_policy = "select"
+    else:
+        if args.phase_floor is None:
+            args.phase_floor = 0.0625
+        if args.overlap_policy is None:
+            args.overlap_policy = "keep"
 
     probs_dir = Path(args.probs_dir) if args.probs_dir else \
         Path(str(args.out) + ".probs")

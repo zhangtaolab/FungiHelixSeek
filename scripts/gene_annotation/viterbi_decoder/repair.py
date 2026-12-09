@@ -1,14 +1,13 @@
 """Boundary-anchored terminal ORF repair for gene models.
 
-Faithful port of PlantHelixSeek's ``terminal_repair`` ORF helpers.  Internal
-splice sites are kept fixed; only the first and last CDS boundaries are moved
-to obtain a valid ORF (ATG, in-frame stop, length divisible by 3, no internal
-stop).  If no valid repair is found within the search windows the gene is left
-unchanged.  Splice fixing / alternative-ORF logic is intentionally *not* part
-of this module.
+Internal splice sites are kept fixed; only the first and last CDS boundaries
+are moved to obtain a valid ORF (ATG, in-frame stop, length divisible by 3, no
+internal stop).  If no valid repair is found within the search windows the gene
+is left unchanged.  Splice fixing / alternative-ORF logic is intentionally
+*not* part of this module.
 
 Coordinates are half-open genomic ``[start, end)`` intervals as used by the
-:class:`~plant_decoder.model.Exon`/:class:`~plant_decoder.model.Gene` model.
+:class:`~viterbi_decoder.model.Exon`/:class:`~viterbi_decoder.model.Gene` model.
 Minus-strand genes are repaired on the reverse-complement chromosome.
 """
 

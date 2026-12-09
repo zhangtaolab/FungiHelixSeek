@@ -1,8 +1,7 @@
 """ORF correction and intron-probability gene merging.
 
-Ported from PlantHelixSeek's ``pred_to_gff3`` ORF helpers.  Frame shifts are
-parameterised: callers pass ``orf_max_shift`` instead of the source module's
-mutable ``FRAME_SHIFTS`` global, so decoding never mutates process state.
+Frame shifts are parameterised: callers pass ``orf_max_shift`` instead of
+relying on mutable module state, so decoding never mutates process state.
 """
 
 from __future__ import annotations

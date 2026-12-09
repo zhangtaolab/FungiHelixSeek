@@ -1,8 +1,8 @@
-"""Gene model dataclasses shared by the vendored Plant decoder.
+"""Gene model dataclasses shared by the vendored Viterbi decoder.
 
-Coordinates are **half-open** genomic intervals ``[start, end)`` as used by
-PlantHelixSeek.  The public Fungi API/GFF writer converts to 1-based inclusive
-GFF3 coordinates at its boundary; internal decoding stays half-open.
+Coordinates are **half-open** genomic intervals ``[start, end)`` throughout the
+decoder.  The public GFF writer converts to 1-based inclusive GFF3 coordinates
+at its boundary; internal decoding stays half-open.
 """
 
 from __future__ import annotations

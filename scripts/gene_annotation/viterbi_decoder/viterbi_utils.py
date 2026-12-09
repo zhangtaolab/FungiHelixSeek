@@ -1,10 +1,8 @@
-"""Vendored Viterbi/interval utilities ported from PlantHelixSeek.
+"""Vendored Viterbi and interval utilities.
 
-This module is self-contained inside ``plant_decoder``.  It uses only numpy,
-numba, and pandas and never imports a sibling PlantHelixSeek checkout.
-
-Ported functions preserve Plant's half-open interval convention; conversion to
-1-based inclusive GFF3 coordinates happens at the writer/API boundary.
+This module is self-contained inside ``viterbi_decoder`` and uses only numpy,
+numba, and pandas.  Functions use half-open intervals; conversion to 1-based
+inclusive GFF3 coordinates happens at the writer/API boundary.
 """
 
 from __future__ import annotations
@@ -33,10 +31,10 @@ _DATA_DIR = Path(__file__).resolve().parent / "data"
 _SIBLING_NPZ = Path(__file__).resolve().parent / "transition_probs.npz"
 _NPZ_PATH = _SIBLING_NPZ if _SIBLING_NPZ.is_file() else _DATA_DIR / "transition_probs.npz"
 _npz = np.load(_NPZ_PATH)
-TM_PLANT_FULL = _npz["plant_full"]
-TM_PLANT_PARTIAL = _npz["plant_partial"]
-TM_ANIMAL_FULL = _npz["animal_full"]
-TM_ANIMAL_PARTIAL = _npz["animal_partial"]
+TM_REFERENCE_FULL = _npz["reference_full"]
+TM_REFERENCE_PARTIAL = _npz["reference_partial"]
+TM_ALTERNATE_FULL = _npz["alternate_full"]
+TM_ALTERNATE_PARTIAL = _npz["alternate_partial"]
 
 INTERVAL_ENTITY_CLASSES = [
     [1, 2, 3, 4],
@@ -58,7 +56,7 @@ INTERVAL_ENTITY_NAMES = [
 
 
 def token_transition_probs(
-    remove_incomplete_features: bool = True, domain: str = "plant"
+    remove_incomplete_features: bool = True, domain: str = "reference"
 ) -> pd.DataFrame:
     """Return the 5x5 gene feature transition probability matrix.
 
@@ -68,7 +66,7 @@ def token_transition_probs(
         If True, use the complete-transcript matrix (requires 5'UTR + CDS + 3'UTR).
         If False, allow partial transcripts.
     domain : str
-        "plant" or "animal".
+        "reference" or "alternate".
 
     Returns
     -------
@@ -76,21 +74,21 @@ def token_transition_probs(
         5x5 DataFrame with FEATURE_NAMES as both index and columns.
         Rows sum to 1. Element (i, j) = P(next_state=j | current_state=i).
     """
-    if domain == "animal":
+    if domain == "alternate":
         probs = (
-            TM_ANIMAL_FULL
+            TM_ALTERNATE_FULL
             if remove_incomplete_features
-            else TM_ANIMAL_PARTIAL
+            else TM_ALTERNATE_PARTIAL
         )
-    elif domain == "plant":
+    elif domain == "reference":
         probs = (
-            TM_PLANT_FULL
+            TM_REFERENCE_FULL
             if remove_incomplete_features
-            else TM_PLANT_PARTIAL
+            else TM_REFERENCE_PARTIAL
         )
     else:
         raise ValueError(
-            f"Unsupported domain {domain!r}. Expected 'plant' or 'animal'."
+            f"Unsupported domain {domain!r}. Expected 'reference' or 'alternate'."
         )
 
     return pd.DataFrame(data=probs, index=FEATURE_NAMES, columns=FEATURE_NAMES)

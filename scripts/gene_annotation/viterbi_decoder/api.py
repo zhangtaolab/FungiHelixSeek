@@ -1,19 +1,17 @@
-"""In-memory Plant decoder API.
+"""In-memory Viterbi decoder API.
 
 ``decode_contig`` decodes one contig from already-computed 17-class probability
-arrays (the existing Fungi cache format) into :class:`~plant_decoder.model.Gene`
-objects.  It is intentionally self-contained: no Plant checkout, Plant CLI, or
-sibling module import is required at runtime.
+arrays (the existing Fungi cache format) into :class:`~viterbi_decoder.model.Gene`
+objects.  It is self-contained and needs no external checkout or CLI.
 
 Coordinate conventions
 ----------------------
 Returned genes use half-open genomic intervals ``[start, end)`` as defined by
-:class:`~plant_decoder.model.Exon`; the GFF writer performs the 1-based
+:class:`~viterbi_decoder.model.Exon`; the GFF writer performs the 1-based
 inclusive conversion.  Forward probabilities (``p17``) are expected in forward
 genomic order.  Reverse probabilities (``p17_r``) come from the Neural/CRF
 cache in reverse-complement orientation; ``rev_arrays_rc=True`` (the default)
-reverses them exactly once so the Plant forward-genomic decoder sees the same
-orientation it does when reading its own NPZ.
+reverses them exactly once so decoding uses forward genomic coordinates.
 """
 
 from __future__ import annotations
@@ -45,9 +43,9 @@ __all__ = ["DecoderConfig", "SUPPORTED_DECODERS", "decode_contig"]
 class DecoderConfig:
     """Configuration for :func:`decode_contig`.
 
-    Defaults are the validated Plant ``viterbi+repair`` benchmark settings.
+    Defaults are the validated ``viterbi+repair`` benchmark settings.
     ``phase``/``bnd`` arrays are accepted by :func:`decode_contig` only for
-    legacy call-signature compatibility; Plant decoding ignores them.
+    legacy call-signature compatibility; Viterbi decoding ignores them.
     """
 
     decoder: str = "repair"
@@ -109,7 +107,7 @@ def _decode_strand(
     transition_matrix: np.ndarray,
     initial_probs: np.ndarray,
 ) -> tuple[list[Gene], int]:
-    """Decode one strand with the shared Plant Viterbi routine."""
+    """Decode one strand with the shared Viterbi routine."""
     return decode_viterbi(
         contig,
         feature_probs,
@@ -149,7 +147,7 @@ def decode_contig(
     p17
         Forward ``(L, 17)`` probabilities in forward genomic order.
     phase, bnd
-        Legacy HMM arrays accepted for call-signature compatibility.  Plant
+        Legacy HMM arrays accepted for call-signature compatibility.  Viterbi
         decoding does not use phase or boundary emissions; these are ignored.
     p17_r
         Optional reverse-strand ``(L, 17)`` probabilities.  By default they are
@@ -167,11 +165,11 @@ def decode_contig(
     Returns
     -------
     list[Gene]
-        Genes in Plant's forward-then-reverse decoding order after the standard
+        Genes in forward-then-reverse decoding order after the standard
         minimum-CDS, minimum-gene, valid-gene and single-exon filters, with 5'
         and 3' UTR spans detected last.
     """
-    del phase, bnd, p_phase_r, p_bnd_r  # HMM-only; Plant methods ignore them
+    del phase, bnd, p_phase_r, p_bnd_r  # HMM-only; Viterbi methods ignore them
 
     if config is None:
         config = DecoderConfig()
@@ -205,7 +203,7 @@ def decode_contig(
         )
         if reverse_once:
             # Cached reverse probabilities are reverse-complement oriented;
-            # the Plant decoder works in forward genomic coordinates.
+            # the Viterbi decoder works in forward genomic coordinates.
             reverse_probs = np.ascontiguousarray(reverse_probs[::-1])
 
     transition_matrix, initial_probs = resolve_priors(
@@ -247,8 +245,8 @@ def decode_contig(
         )
         all_genes = all_genes + reverse_genes
 
-    # Plant's operation order: method-specific correction first, then filters,
-    # then UTR detection.  ``reverse_probs`` is already forward-genomic here.
+    # Operation order: method-specific correction, filters, then UTR detection.
+    # ``reverse_probs`` is already forward-genomic here.
     probs_for_reverse = forward_probs if reverse_probs is None else reverse_probs
     labels_for_reverse = (
         forward_labels if reverse_labels is None else reverse_labels

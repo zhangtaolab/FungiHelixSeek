@@ -1,7 +1,7 @@
-"""Self-contained vendored Plant decoder primitives.
+"""Self-contained Viterbi decoder primitives.
 
-This package has no dependency on a sibling PlantHelixSeek checkout.  Later
-tasks add decoding, repair, writer, and API modules on top of these utilities.
+The decoder is bundled with FungiHelixSeek and has no external runtime
+dependency.
 """
 
 from __future__ import annotations

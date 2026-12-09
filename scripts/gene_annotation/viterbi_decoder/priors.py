@@ -1,9 +1,9 @@
-"""Prior resolution for the vendored Plant decoder.
+"""Prior resolution for the Viterbi decoder.
 
 Priors are passed explicitly into decoding; no module globals are monkeypatched.
-The fungal matrix/initial distribution come from the repository NPZ, while the
-Plant matrix uses Plant's convention of deriving its initial state from the
-matrix's stationary distribution.
+The fungal matrix and initial distribution come from the repository NPZ.  The
+bundled reference matrix derives its initial state from its stationary
+distribution.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import numpy as np
 from .viterbi_utils import (
     FEATURE_NAMES,
     N_FEATURES,
-    TM_PLANT_FULL,
+    TM_REFERENCE_FULL,
     transition_matrix_stationary_distribution,
 )
 
@@ -91,7 +91,7 @@ def resolve_priors(
     ----------
     prior : str | np.ndarray
         ``"fungi"`` loads the repository fungal priors (with the fungal
-        initial distribution); ``"plant"`` uses the vendored Plant full matrix
+        initial distribution); ``"reference"`` uses the bundled Viterbi full matrix
         and derives its initial distribution from the matrix's stationary
         distribution.  A ``(5, 5)`` array-like is also accepted, with its
         stationary distribution used as the initial.
@@ -110,12 +110,12 @@ def resolve_priors(
         key = prior.strip().lower()
         if key in {"fungi", "fungal"}:
             return load_fungal_priors()
-        if key == "plant":
-            transition = np.asarray(TM_PLANT_FULL, dtype=np.float64)
+        if key == "reference":
+            transition = np.asarray(TM_REFERENCE_FULL, dtype=np.float64)
             initial = transition_matrix_stationary_distribution(transition)
             return _validate_priors(transition, initial)
         raise ValueError(
-            f"Unsupported prior {prior!r}. Expected 'fungi', 'plant', or a "
+            f"Unsupported prior {prior!r}. Expected 'fungi', 'reference', or a "
             f"{N_FEATURES}x{N_FEATURES} transition matrix."
         )
 

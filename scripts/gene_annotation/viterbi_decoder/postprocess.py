@@ -1,7 +1,7 @@
-"""UTR detection and PlantHelixSeek-style post-processing filters.
+"""UTR detection and post-processing filters.
 
-Ported from PlantHelixSeek's ``pred_to_gff3`` helpers.  Functions operate on
-half-open ``Exon`` spans and mutate only the genes passed in.
+Functions operate on half-open ``Exon`` spans and mutate only the genes passed
+in.
 """
 
 from __future__ import annotations

@@ -1,9 +1,8 @@
 """5-class Viterbi genic filtering and CDS interval formation.
 
-Ported from PlantHelixSeek's ``pred_to_gff3.decode_viterbi`` and
-``_merge_adjacent_cds_viterbi``.  Unlike the source module this port never
-reads a module-global transition matrix: callers pass ``transition_matrix``
-and ``initial_probs`` explicitly, as produced by :mod:`plant_decoder.priors`.
+The decoder never reads module-global transition state: callers pass
+``transition_matrix`` and ``initial_probs`` explicitly, as produced by
+:mod:`viterbi_decoder.priors`.
 """
 
 from __future__ import annotations
@@ -64,13 +63,13 @@ def decode_viterbi(
     bilou_labels
         ``(L,)`` integer 17-class BILUO labels supplying CDS boundaries.
     bilou_probs
-        ``(L, 17)`` 17-class probabilities.  Accepted for interface parity with
-        Plant; the decoder derives boundaries from ``bilou_labels`` and genic
-        filtering from ``feature_probs``.
+        ``(L, 17)`` 17-class probabilities.  Accepted for interface parity; the
+        decoder derives boundaries from ``bilou_labels`` and genic filtering
+        from ``feature_probs``.
     transition_matrix, initial_probs
         Explicit 5x5 transition matrix and optional initial distribution.  A
-        ``None`` initial uses the matrix's stationary distribution (Plant
-        convention).  No module-global priors are consulted.
+        ``None`` initial uses the matrix's stationary distribution.  No
+        module-global priors are consulted.
     viterbi_alpha, min_cds_run, genic_threshold, intergenic_boost
         Benchmark defaults: ``0.0``, ``5``, ``0.25``, ``0.0``.
 
