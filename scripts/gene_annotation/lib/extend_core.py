@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 
@@ -20,9 +21,21 @@ def _parse(line: str):
     return fields if len(fields) == 9 else None
 
 
-def pad_gene_spans(gff3: str, pad: int, out: str) -> None:
+def pad_gene_spans(
+    gff3: str,
+    pad: int,
+    out: str,
+    contig_lengths: Mapping[str, int] | None = None,
+) -> None:
     """Extend gene and mRNA start/end by ``pad`` bp without crossing the
-    midpoint of the intergenic gap to a neighbouring gene."""
+    midpoint of the intergenic gap to a neighbouring gene.
+
+    When ``contig_lengths`` maps a seqid to its length, the padded span is
+    additionally clamped to ``[1, length]``.  Omitting the mapping keeps the
+    historical no-upper-clamp behaviour for byte-exact legacy replay.
+    """
+    if pad < 0:
+        raise ValueError(f"pad must be >= 0, got {pad}")
     rows = Path(gff3).read_text().splitlines()
     headers = [r for r in rows if r.startswith("#")]
     body = [r for r in rows if r and not r.startswith("#")]
@@ -38,6 +51,7 @@ def pad_gene_spans(gff3: str, pad: int, out: str) -> None:
     new_span: dict[tuple[int, str], tuple[int, int]] = {}
     for seqid, items in by_seq.items():
         items.sort(key=lambda x: x[1])
+        contig_length = None if contig_lengths is None else contig_lengths.get(seqid)
         for k, (idx, start, end) in enumerate(items):
             new_start = max(1, start - pad)
             new_end = end + pad
@@ -47,7 +61,15 @@ def pad_gene_spans(gff3: str, pad: int, out: str) -> None:
                 new_end = min(new_end, (end + items[k + 1][1]) // 2)
             new_start = min(new_start, start)
             new_end = max(new_end, end)
-            gid = _attrs(_parse(body[idx])[8]).get("ID", "")
+            if contig_length is not None:
+                new_start = max(1, new_start)
+                new_end = min(contig_length, new_end)
+            source_fields = _parse(body[idx])
+            gid = (
+                _attrs(source_fields[8]).get("ID", "")
+                if source_fields is not None
+                else ""
+            )
             new_span[(idx, gid)] = (new_start, new_end)
 
     gene_span = {gid: span for (_idx, gid), span in new_span.items()}
