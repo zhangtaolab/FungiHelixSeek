@@ -63,7 +63,6 @@ dependencies = [
     "requests>=2.31.0",
     "psutil>=5.9.0",
     "rich>=13.5.0",
-    "numba>=0.60",
 ]
 
 [project.optional-dependencies]
