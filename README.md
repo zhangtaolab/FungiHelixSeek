@@ -327,7 +327,7 @@ Two flagship downstream tasks ship with dedicated, end-to-end pipelines:
 | Pipeline                                                                   | Task                                     | Model                       | Highlights                                                       |
 | -------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- | ---------------------------------------------------------------- |
 | [scripts/species_classification/](scripts/species_classification/README.md) | 6-level ITS taxonomic classification     | `FungiHelixSeek-Taxonomy` | FASTA → taxonomy CSV; multi-head + hierarchical label smoothing |
-| [scripts/gene_annotation/](scripts/gene_annotation/README.md)               | Genome → GFF3 gene structure prediction | `FungiHelixSeek-Anno`     | Sliding-window inference + phase-aware HMM decoding (5-class Viterbi optional) |
+| [scripts/gene_annotation/](scripts/gene_annotation/README.md)               | Genome → GFF3 gene structure prediction | `FungiHelixSeek-Anno`     | Sliding-window inference + phase-aware HMM decoding |
 
 ```bash
 # Taxonomy: classify ITS barcodes
