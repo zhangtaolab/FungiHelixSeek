@@ -34,12 +34,20 @@ def _array(z, key, length, width=None, fill=0.0):
     return arr
 
 
-def _decode_strand(seq, p17, phase, bnd, len_prior, rescue):
-    path, _ = V.viterbi_decode(seq, p17, phase, bnd, len_prior=len_prior)
+def _decode_strand(seq, p17, phase, bnd, len_prior, rescue,
+                   internal_stop_guard=False, log_context=""):
+    path, _ = V.viterbi_decode(
+        seq, p17, phase, bnd, len_prior=len_prior,
+        internal_stop_guard=internal_stop_guard)
     genes = [g for g in V.decode_to_genes(path) if g.get("cds")]
     if rescue and len(genes) > 1:
-        genes = V.rescue_split_genes(seq, genes, p17, phase, bnd,
-                                     len_prior=len_prior)
+        genes = V.rescue_split_genes(
+            seq, genes, p17, phase, bnd, len_prior=len_prior,
+            internal_stop_guard=internal_stop_guard)
+    if internal_stop_guard and rescue:
+        genes = V.rescue_internal_stops(
+            seq, genes, p17, phase, bnd, len_prior=len_prior,
+            log_context=log_context)
     return [g for g in genes if g.get("cds") and g.get("end") is not None]
 
 
@@ -110,7 +118,8 @@ def _hmm_array(arr, length, width, fill):
 
 def decode_hmm_arrays(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
                       p_bnd_r=None, len_prior=True, rescue=True,
-                      phase_floor=0.0, overlap_policy="keep", legacy=False):
+                      phase_floor=0.0, overlap_policy="keep", legacy=False,
+                      internal_stop_guard: bool | None = None):
     """Decode one contig with the legacy HMM path, returning dict gene models.
 
     This is the exact ``_decode_strand`` + ``_mirror`` +
@@ -129,8 +138,22 @@ def decode_hmm_arrays(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
     selection, scoring each gene with its own strand's probabilities).
     ``legacy`` restores the historical behaviour: forward-strand scoring for
     every gene, swapped ``u5``/``u3`` mirroring and no phase floor.
+    ``internal_stop_guard`` enables DP stop prevention and post-decode
+    internal-stop rescue.  It defaults to ``True`` for non-legacy decodes;
+    pass ``False`` to opt out for unguarded diagnostics.  Legacy mode defaults
+    to ``False`` and rejects an explicit ``True``.  The staged rescue is
+    controlled by ``rescue``: when ``rescue`` is false, the DP guard still
+    applies but no internal-stop rescue is run.
     """
-    del name  # legacy dict gene models do not store the contig name
+    if legacy:
+        if internal_stop_guard:
+            raise ValueError(
+                "--hmm-legacy cannot be combined with --internal-stop-guard")
+        effective_guard = False
+    else:
+        effective_guard = (
+            True if internal_stop_guard is None else bool(internal_stop_guard)
+        )
     length = len(seq)
     fwd17 = _hmm_array(p17, length, N_LABELS, 0.0)
     fwd_phase = _hmm_array(phase, length, N_PHASE, 1.0 / N_PHASE)
@@ -138,7 +161,10 @@ def decode_hmm_arrays(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
     if phase_floor:
         fwd_phase = fwd_phase + np.float32(phase_floor)
 
-    forward = _decode_strand(seq, fwd17, fwd_phase, fwd_bnd, len_prior, rescue)
+    forward = _decode_strand(
+        seq, fwd17, fwd_phase, fwd_bnd, len_prior, rescue,
+        internal_stop_guard=effective_guard,
+        log_context=f"{name}:+")
     for gene in forward:
         gene["strand"] = "+"
 
@@ -154,7 +180,10 @@ def decode_hmm_arrays(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
         rev_phase = rev_phase + np.float32(phase_floor)
 
     rc = PC.reverse_complement(seq)
-    reverse = _decode_strand(rc, rev17, rev_phase, rev_bnd, len_prior, rescue)
+    reverse = _decode_strand(
+        rc, rev17, rev_phase, rev_bnd, len_prior, rescue,
+        internal_stop_guard=effective_guard,
+        log_context=f"{name}:-")
     reverse = [_mirror(g, length, legacy) for g in reverse]
 
     combined = forward + reverse
@@ -166,8 +195,8 @@ def decode_hmm_arrays(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
 def decode_contig(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
                   p_bnd_r=None, decoder="hmm", len_prior=True, rescue=True,
                   phase_floor=0.0, overlap_policy="keep", hmm_legacy=False,
-                  **config_kwargs):
-    """Decode one contig with either the bundled Viterbi or legacy HMM decoder.
+                  internal_stop_guard: bool | None = None):
+    """Decode one contig with the 15-state phase-aware HMM.
 
     The shared entry point used by both the GUI and the CLI.
 
@@ -178,47 +207,42 @@ def decode_contig(name, seq, p17, phase, bnd, p17_r=None, p_phase_r=None,
         arrays and legacy HMM phase/boundary arrays.  Reverse arrays are in the
         cache's reverse-complement orientation.
     decoder
-        ``"hmm"`` (the default) uses :func:`decode_hmm_arrays` and returns dict
-        gene models.  ``"repair"``, ``"viterbi"`` and ``"orf"`` use the vendored
-        Viterbi decoder and return ``Gene`` objects.  Any other value raises
+        Must be ``"hmm"`` (the default, case-insensitive), which returns dict
+        gene models via :func:`decode_hmm_arrays`.  Any other value, including
+        the removed ``"repair"``, ``"viterbi"`` and ``"orf"`` decoders, raises
         ``ValueError``.
     len_prior, rescue
-        Legacy HMM toggles.  Accepted, but ignored by the Viterbi decoders.
+        Legacy HMM toggles forwarded to :func:`decode_hmm_arrays`.
     phase_floor, overlap_policy, hmm_legacy
-        Legacy HMM options, forwarded to :func:`decode_hmm_arrays` and ignored
-        by the Viterbi decoders.
-    **config_kwargs
-        Extra :class:`viterbi_decoder.DecoderConfig` fields (``prior``,
-        ``intergenic_boost``, ``repair_w5``, ...).  Ignored for ``"hmm"``.
+        Legacy HMM options, forwarded to :func:`decode_hmm_arrays`.
+    internal_stop_guard
+        Tri-state HMM internal-stop guard forwarded to
+        :func:`decode_hmm_arrays`: ``None`` enables it for non-legacy decodes
+        and disables it for legacy decodes, ``False`` opts out explicitly, and
+        ``True`` with ``hmm_legacy=True`` raises ``ValueError``.
 
     Returns
     -------
-    list[Gene] | list[dict]
-        ``Gene`` objects for the Viterbi decoders, legacy dicts for ``"hmm"``.
+    list[dict]
+        Legacy dict gene models.
     """
     decoder_name = str(decoder).strip().lower()
-    if decoder_name == "hmm":
-        return decode_hmm_arrays(
-            name, seq, p17, phase, bnd,
-            p17_r=p17_r, p_phase_r=p_phase_r, p_bnd_r=p_bnd_r,
-            len_prior=len_prior, rescue=rescue,
-            phase_floor=phase_floor, overlap_policy=overlap_policy,
-            legacy=hmm_legacy,
-        )
-
-    # Lazy import keeps the Viterbi decoder's numba dependency out of HMM-only use.
-    from viterbi_decoder.api import DecoderConfig, decode_contig as _viterbi_decode
-
-    config = DecoderConfig(decoder=decoder_name, **config_kwargs)
-    return _viterbi_decode(
+    if decoder_name != "hmm":
+        raise ValueError(
+            f"Unsupported decoder {decoder!r}; only 'hmm' is supported "
+            "(the repair, viterbi and orf decoders were removed)")
+    return decode_hmm_arrays(
         name, seq, p17, phase, bnd,
         p17_r=p17_r, p_phase_r=p_phase_r, p_bnd_r=p_bnd_r,
-        config=config,
+        len_prior=len_prior, rescue=rescue,
+        phase_floor=phase_floor, overlap_policy=overlap_policy,
+        legacy=hmm_legacy, internal_stop_guard=internal_stop_guard,
     )
 
 
 def _decode_one(task, len_prior=True, rescue=True, phase_floor=0.0,
-                overlap_policy="keep", legacy=False):
+                overlap_policy="keep", legacy=False,
+                internal_stop_guard: bool | None = None):
     name, seq, _kind, path, _extra = task
     length = len(seq)
     with np.load(path) as z:
@@ -234,7 +258,7 @@ def _decode_one(task, len_prior=True, rescue=True, phase_floor=0.0,
         p17_r=rev17, p_phase_r=rev_phase, p_bnd_r=rev_bnd,
         len_prior=len_prior, rescue=rescue,
         phase_floor=phase_floor, overlap_policy=overlap_policy,
-        legacy=legacy,
+        legacy=legacy, internal_stop_guard=internal_stop_guard,
     )
 
 
