@@ -18,7 +18,7 @@
 </div>
 
 > [!NOTE]
-> **FungiHelixSeek** is a fungal DNA foundation model pretrained with masked language modeling at single-nucleotide resolution, together with **15 task-specific models** covering taxonomic classification, gene structure prediction, and 12 epigenomic tasks.
+> **FungiHelixSeek** is a fungal DNA foundation model pretrained at single-nucleotide resolution. Its **14 task-specific models** classify fungal ITS sequences, predict gene structures and identify 12 histone marks.
 
 ## Table of Contents
 
@@ -126,13 +126,11 @@ FungiHelixSeek ships with **1 pretrained base model** and **14 task-specific fin
 | --------------------------- | ------------------------------------------ | ---------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FungiHelixSeek-Taxonomy` | ITS barcode → phylum … species (6 heads) | 18–14,742 | Species acc **70.8%** (Filamentous test) | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Taxonomy) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Taxonomy) |
 
-**Genome Annotation (1)** — gene structure prediction:
+**Genome Annotation (1)**
 
-| Model Name              | Task                                             | Labels     | Key Result                                                 | Model Download                                                                                                                             |
-| ----------------------- | ------------------------------------------------ | ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `FungiHelixSeek-Anno` | Per-nucleotide gene features → GFF3 with Splice-Graph | 17 (BILOU) | [Three-species comparison](scripts/gene_annotation/README.md#decoder-comparison) on held-out contigs · transcript F1 **45.29%**, CDS exon F1 **75.77%**, CDS base F1 **90.23%** | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno) |
-
-The original eight-species benchmark reported **0.943** mean CDS base F1 with the HMM decoder. The two evaluations use different species and splits.
+| Model Name | Task | Input | Output | Model Download |
+| --- | --- | --- | --- | --- |
+| [FungiHelixSeek-Anno](scripts/gene_annotation/README.md) | Predict fungal genes, transcripts, exons and coding sequences | Genome FASTA | GFF3 | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno) |
 
 **Epigenomics (12)** — histone-mark region prediction (all binary, 500 bp):
 
@@ -151,15 +149,17 @@ Each epigenomic model links to its dataset subset — see [docs/finetune_dataset
 
 ```bash
 # Base model
-huggingface-cli download zhangtaolab/FungiHelixSeek --local-dir ./models/FungiHelixSeek
+hf download zhangtaolab/FungiHelixSeek --local-dir models/FungiHelixSeek
 
-# Task model (save under models/ or models/finetuned/)
-huggingface-cli download zhangtaolab/FungiHelixSeek-Taxonomy \
-    --local-dir ./models/FungiHelixSeek-Taxonomy
+# Taxonomic classification
+hf download zhangtaolab/FungiHelixSeek-Taxonomy --local-dir models/FungiHelixSeek-Taxonomy
+
+# Gene annotation
+hf download zhangtaolab/FungiHelixSeek-Anno --local-dir models/FungiHelixSeek-Anno
 
 # All 12 epigenomic models in parallel
 for m in H3 H3K4me1 H3K4me2 H3K4me3 H3K9ac H3K14ac H3K36me3 H3K79me3 H4 H4ac H3K27ac H3K27me3; do
-  huggingface-cli download "zhangtaolab/FungiHelixSeek-$m" \
+  hf download "zhangtaolab/FungiHelixSeek-$m" \
       --local-dir "./models/finetuned/FungiHelixSeek-$m" &
 done; wait
 ```
@@ -169,6 +169,7 @@ done; wait
 ```bash
 modelscope download --model zhangtaolab/FungiHelixSeek --local_dir ./models/FungiHelixSeek
 modelscope download --model zhangtaolab/FungiHelixSeek-Taxonomy --local_dir ./models/FungiHelixSeek-Taxonomy
+modelscope download --model zhangtaolab/FungiHelixSeek-Anno --local_dir ./models/FungiHelixSeek-Anno
 ```
 
 > 💡 Mirror option: `export HF_ENDPOINT=https://hf-mirror.com`.
@@ -324,36 +325,26 @@ scores = inferencer.scoring(
 
 ## Downstream Pipelines
 
-Two flagship downstream tasks ship with dedicated, end-to-end pipelines:
+Choose a pipeline and [download its model](#download). Run the commands from the repository root.
 
-| Pipeline                                                                   | Task                                     | Model                       | Highlights                                                       |
-| -------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- | ---------------------------------------------------------------- |
-| [scripts/species_classification/](scripts/species_classification/README.md) | 6-level ITS taxonomic classification     | `FungiHelixSeek-Taxonomy` | FASTA → taxonomy CSV; multi-head + hierarchical label smoothing |
-| [scripts/gene_annotation/](scripts/gene_annotation/README.md)               | Genome → GFF3 gene structure prediction | `FungiHelixSeek-Anno`     | Splice-Graph by default, optional 15-state HMM |
+**[Classify ITS barcodes](scripts/species_classification/README.md)** with `FungiHelixSeek-Taxonomy` to predict six taxonomic ranks from phylum to species.
 
 ```bash
-# Taxonomy: classify ITS barcodes
 python scripts/species_classification/predict.py \
     --model_path models/FungiHelixSeek-Taxonomy \
     --input_fasta your_its.fasta \
     --output tmp/taxonomy.csv
-
-# Annotate a fungal genome with the default Splice-Graph decoder
-python scripts/gene_annotation/annotate_genome.py \
-    --genome-fasta your_genome.fa.gz \
-    --model-path models/FungiHelixSeek-Anno \
-    --out your_genome.gff3
-
-# Compare the HMM on the same cached probabilities
-python scripts/gene_annotation/annotate_genome.py \
-    --genome-fasta your_genome.fa.gz \
-    --skip-predict --probs-dir your_genome.gff3.probs \
-    --decoder hmm --out your_genome.hmm.gff3
 ```
 
-Splice-Graph uses the existing annotation checkpoint and phase head. It needs no additional training or ranker. For an existing environment, install the new dependency with `uv pip install "numba>=0.61.0"`. Use `--decoder hmm` to select the 15-state HMM.
+**[Annotate a fungal genome](scripts/gene_annotation/README.md)** with `FungiHelixSeek-Anno`. The default Splice-Graph decoder predicts genes on both strands.
 
-> 📖 Each pipeline has a detailed README with arguments, output formats, training recipes, and benchmark tables.
+```bash
+python scripts/gene_annotation/annotate_genome.py \
+    --genome-fasta data/gene_annotation/test_genome.fa \
+    --out tmp/anno/annotation.gff3
+```
+
+Replace the example FASTA with your `.fa` or `.fa.gz` file. Find the predictions in `tmp/anno/annotation.gff3`.
 
 ---
 
