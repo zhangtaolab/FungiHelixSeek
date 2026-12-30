@@ -10,8 +10,11 @@ def gene_to_gff_lines(seqid, gene, gid, source="FungiHelixSeek", strand="+"):
     gstart = min(span_starts) + 1
     gend = max(span_ends) + 1
     a(f"{seqid}\t{source}\tgene\t{gstart}\t{gend}\t.\t{strand}\t.\tID={gid}")
-    a(f"{seqid}\t{source}\tmRNA\t{gstart}\t{gend}\t.\t{strand}\t.\t"
-      f"ID={gid}.t1;Parent={gid}")
+    attrs = f"ID={gid}.t1;Parent={gid}"
+    for key in ("path_support", "cds_N_count"):
+        if key in gene:
+            attrs += f";{key}={gene[key]}"
+    a(f"{seqid}\t{source}\tmRNA\t{gstart}\t{gend}\t.\t{strand}\t.\t{attrs}")
 
     segments = []
     if gene["u5"]:

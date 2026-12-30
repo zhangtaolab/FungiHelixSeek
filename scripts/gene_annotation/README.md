@@ -1,167 +1,167 @@
-# FungiHelixSeek-Anno — Fungal Gene Structure Prediction
+# FungiHelixSeek-Anno — Fungal gene structure prediction
 
-FungiHelixSeek-Anno is a token-classification model fine-tuned from the FungiHelixSeek base. It labels every nucleotide in a fungal genome FASTA with one of **17 BILOU tags** spanning gene features (CDS / intron / 5′UTR / 3′UTR / intergenic), then decodes the per-base probabilities into standard GFF3 gene models with a 15-state phase-aware HMM Viterbi, the only supported decoder.
+FungiHelixSeek-Anno predicts gene structures on both strands of a fungal genome and writes a GFF3 file. **Splice-Graph is the default decoder.** It uses the existing 263M-parameter annotation checkpoint, frozen reading-frame head and fungal length priors. It requires no extra training, ranker or external source checkout.
 
-## Pipeline
-
-```
-Download                        Predict + decode                          Output
-huggingface-cli download   →   annotate_genome.py                      →   annotation.gff3
-   (model weights)              (sliding-window inference +                 (gene / mRNA / exon /
-                                 15-state phase-aware HMM)                   CDS / UTR features)
-```
-
-## Model
-
-| Model | Base | Params | Task | Labels | Download |
-|------------|------|:------:|------|:------:|----------|
-| `FungiHelixSeek-Anno` | FungiHelixSeek (MLM pretrain) | 263M | Token classification | 17 (BILOU) | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno) |
-
-Weights ship at `models/FungiHelixSeek-Anno/`; load with `trust_remote_code=True` (handled automatically by the script).
-
-> 💡 If `models/FungiHelixSeek-Anno/` is already downloaded, skip [Download](#1-download) and go straight to [Usage](#2-usage-annotate_genomepy).
-
-### Label scheme (17-class BILOU)
-
-| Group | Tags |
-|-------|------|
-| intergenic | `O` |
-| CDS | `B-CDS` `I-CDS` `L-CDS` `U-CDS` |
-| Intron | `B-INTRON` `I-INTRON` `L-INTRON` `U-INTRON` |
-| 5′ UTR | `B-UTR5` `I-UTR5` `L-UTR5` `U-UTR5` |
-| 3′ UTR | `B-UTR3` `I-UTR3` `L-UTR3` `U-UTR3` |
-
-`B`/`I`/`L`/`U` mark the first / interior / last / single base of each element along the direction of transcription.
-
----
+Use `--decoder hmm` to select the 15-state HMM. Both decoders can read the same probability cache.
 
 ## 1. Download
+
+Run the commands from the repository root after following the [installation guide](../../docs/installation.md). Existing environments need `uv pip install "numba>=0.61.0"` for Splice-Graph. Numba compiles the graph kernels on first use and caches them for subsequent runs.
+
+If you already have `models/FungiHelixSeek-Anno/`, skip the download. Otherwise, download the checkpoint from [Hugging Face](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) or [ModelScope](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno).
 
 ```bash
 huggingface-cli download zhangtaolab/FungiHelixSeek-Anno \
     --local-dir models/FungiHelixSeek-Anno
 ```
 
-**Via ModelScope**:
-
 ```bash
 modelscope download --model zhangtaolab/FungiHelixSeek-Anno \
     --local_dir models/FungiHelixSeek-Anno
 ```
 
-> 💡 Mirror option: `export HF_ENDPOINT=https://hf-mirror.com`.
+The loader uses `trust_remote_code=True` for the model's Python architecture files. Use a trusted checkpoint.
 
----
+## 2. Usage
 
-## 2. Usage (`annotate_genome.py`)
+### Run the default pipeline
+
+This example uses the bundled 80 kb test contig. Replace the FASTA path with your own genome for a full run. Each FASTA record needs a unique ID and a nonempty sequence. The first whitespace-delimited field after `>` is the ID.
 
 ```bash
 python scripts/gene_annotation/annotate_genome.py \
     --genome-fasta data/gene_annotation/test_genome.fa \
     --model-path models/FungiHelixSeek-Anno \
     --out annotation.gff3 \
-    --batch-size 16 --stride 2048 --device auto
+    --batch-size 2 --device auto
 ```
 
-The command above uses the default `--decoder hmm`, the only supported decoder. The CLI keeps `--decoder hmm` for compatibility; removed decoder names (`repair`, `viterbi`, `orf`) are rejected with an invalid-choice error.
+Omitting `--decoder` here is equivalent to `--decoder splice-graph`. On CUDA the predictor requests SDPA and BF16, with FP32 retained for the model's `A_log` and `dt_bias` parameters. CPU and MPS use FP32. Decoding runs on the CPU.
+
+### Reuse probabilities and switch decoders
+
+The first command writes `annotation.gff3.probs/`. Use the same FASTA and cache to compare decoders without another model pass.
 
 ```bash
-# Reproduce the historical HMM output byte-for-byte
+# Decode with the 15-state HMM
 python scripts/gene_annotation/annotate_genome.py \
-    --genome-fasta genome.fa --out annotation.legacy.gff3 \
-    --decoder hmm --hmm-legacy
+    --genome-fasta data/gene_annotation/test_genome.fa \
+    --skip-predict --probs-dir annotation.gff3.probs \
+    --decoder hmm --out annotation.hmm.gff3
+
+# Splice-Graph with unpadded gene and mRNA spans
+python scripts/gene_annotation/annotate_genome.py \
+    --genome-fasta data/gene_annotation/test_genome.fa \
+    --skip-predict --probs-dir annotation.gff3.probs \
+    --decoder splice-graph --pad 0 --out annotation.unpadded.gff3
 ```
 
-Run from the repository root. Plain and `.gz` FASTA are both accepted; each contig is processed independently. Decoder settings reuse cached probabilities with `--skip-predict`.
+Use `--skip-decode` to create a cache alone. Repeat prediction if the sequence, checkpoint, phase head, window size or stride changes. Contig names and array shapes alone cannot detect a different sequence of the same length.
 
 ### Arguments
 
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `--genome-fasta` | *(required)* | Input genome FASTA (plain or gzip) |
-| `--model-path` | `models/FungiHelixSeek-Anno` | Model dir (`config.json` + `model.safetensors` + `*.py` architecture code) |
-| `--phase-head` | `data/gene_annotation/phase_head_fungi.npz` | 4-class reading-frame head used by the HMM; `none` disables it (uniform phase prior, lower HMM decode quality) |
-| `--length-priors` | `None` (HMM falls back to `decoder/length_priors.npz`) | Override for the empirical intron/exon length-prior tables used by the HMM |
-| `--out` | *(required)* | Output GFF3 path |
-| `--probs-dir` | `<out>.probs` | Cache dir for per-contig probability npz |
-| `--batch-size` | 16 | Inference batch size (RTX 5090: 16 at window 8192) |
-| `--stride` | 2048 | Window step; `< window-size` enables overlap averaging (recommended) |
-| `--window-size` | 8192 | Inference window (= model max positions) |
-| `--decoder` | `hmm` | `hmm` is the 15-state phase-aware Fungi HMM, the only supported decoder |
-| `--pad` | 200 | Gene-span padding in bp, capped at the midpoint between adjacent genes and at contig ends (non-legacy default) |
-| `--phase-floor` | 0.0625 | Constant added to every phase probability before decoding. The HMM consumes `log(phase + eps)` without renormalising, so a positive floor raises the absolute phase emission magnitude and biases the path towards CDS states. `0` leaves the cached softmax untouched |
-| `--overlap-policy` | `keep` | `keep` retains both strands' genes even when they overlap; `select` keeps a greedy non-overlapping gene set, scoring each gene with its own strand's probabilities |
-| `--hmm-legacy` | off | Reproduce the historical HMM output byte-for-byte (phase floor 0, forward-strand scoring for every gene, swapped `u5`/`u3` mirroring, internal-stop guard disabled). Implicitly disables the internal-stop guard; cannot be combined with `--phase-floor`, `--overlap-policy`, or an explicit `--internal-stop-guard` |
-| `--internal-stop-guard` | on (non-legacy) | HMM internal-stop guard: DP stop prevention, post-decode validation, and staged rescue (local re-decode, 20 kb bounded re-decode for genes whose span fits the bound, then split at remaining internal stops). Enabled by default for non-legacy decoding; this flag is retained for compatibility and produces the same output as the default. Requires general rescue to be enabled (`rescue=False` in the API keeps the DP guard but disables staged internal-stop rescue). `--hmm-legacy` implicitly disables it; passing this flag explicitly with `--hmm-legacy` is rejected |
-| `--device` | auto | `auto` / `cuda:0` / `mps` / `cpu` |
-| `--processes` | 5 | Decode worker processes (one contig per task) |
-| `--source` | FungiHelixSeek | GFF3 source column |
-| `--skip-predict` | off | Re-decode from cached probabilities (no GPU needed) |
-| `--skip-decode` | off | Stop after caching probabilities (no GFF3) |
+| Argument | Default | Meaning |
+|---|---|---|
+| `--genome-fasta` | Required | Plain, gzip or bgzip FASTA |
+| `--out` | Required | Output GFF3 path |
+| `--decoder` | `splice-graph` | Choose `splice-graph` or `hmm` |
+| `--model-path` | `models/FungiHelixSeek-Anno` | Checkpoint directory with weights, tokenizer and architecture files |
+| `--phase-head` | `data/gene_annotation/phase_head_fungi.npz` | Four-class frame head for prediction. Use `none` for uniform phase with the released checkpoint |
+| `--length-priors` | `decoder/length_priors.npz` | Override the intron and exon length tables for either decoder |
+| `--batch-size` | 16 | Inference windows per batch. Reduce this if GPU memory is limited |
+| `--window-size` | 8192 | Inference window length in bases |
+| `--stride` | 2048 | Step in bases. Overlapping windows contribute their mean probabilities |
+| `--device` | `auto` | `auto`, `cuda:0`, `mps` or `cpu` |
+| `--processes` | 5 | CPU workers for independent contigs. Lower this for long contigs or limited RAM |
+| `--source` | `FungiHelixSeek` | GFF3 source and ID prefix |
+| `--pad` | 200 | Extend gene and mRNA spans by up to this many bases per side. Use 0 for the predicted spans |
+| `--probs-dir` | `<out>.probs` | Directory containing one NPZ per contig |
+| `--skip-predict` | Off | Decode existing probabilities |
+| `--skip-decode` | Off | Stop after prediction |
 
-### Decoder
+### HMM options
 
-The only supported decoder is the 15-state phase-aware HMM Viterbi (`--decoder hmm`, the default). It uses the 4-class phase head and empirical length priors, applies split-gene rescue, and adds `--phase-floor` to the cached phase probabilities. Both strands' genes are retained by default (`--overlap-policy keep`); `--hmm-legacy` restores the historical byte-identical output. Removed decoder names (`repair`, `viterbi`, `orf`) are rejected by both the CLI and `decode_contig`.
+When you omit `--decoder`, any of the following options selects the HMM. Combining one with an explicit `--decoder splice-graph` produces an error.
 
-The internal-stop guard is enabled by default for non-legacy decoding and is disabled by `--hmm-legacy`; `--internal-stop-guard` is kept as a compatibility flag and produces the same output as the default, while passing it explicitly with `--hmm-legacy` is rejected. In the API, `internal_stop_guard` is tri-state: `None` resolves to enabled for non-legacy decoding and disabled for legacy mode, `False` opts out for unguarded diagnostics, and `True` with legacy mode raises `ValueError`. When enabled, the guard adds hard internal-stop prevention in the DP, validates every emitted CDS with `find_internal_stops`, and repairs residual violations in stages: (1) local re-decode with a 300 bp flank, (2) bounded contig re-decode around genes whose original span fits the 20 kb bound (longer genes skip this stage rather than being truncated), and (3) split at all remaining internal stops. Every stage-3 piece (first, middle, and trailing) must pass both `find_internal_stops` and a complete-ORF check (ATG start, terminal stop, no trailing bases, correct frame/phase); non-complete middle/trailing segments are scanned deterministically for salvageable complete ORFs, and if none is found the invalid segment is omitted and logged with structured `event=stage3_failure reason=... stage=3 contig=... interval=... codon=...` fields. Re-decode candidates must overlap the target at the CDS level, cover the original CDS span completely, and avoid untouched neighbouring genes; staged rescue is disabled when general rescue is off (`rescue=False` / engine-level `rescue=False`), while DP stop prevention remains active. Successful stage-1/2 repairs and stage-3 failures are logged with structured `event=... stage=... contig=... interval=...` fields.
+| HMM option | Default | Meaning |
+|---|---|---|
+| `--phase-floor` | 0.0625 | Add a constant to phase probabilities before computing HMM log emissions. Use 0 for the unchanged softmax |
+| `--overlap-policy` | `keep` | Keep opposite-strand overlaps. Use `select` for greedy non-overlap selection scored on each gene's own strand |
+| `--internal-stop-guard` | On | Prevent internal stops during Viterbi decoding and validate the assembled CDS. The explicit flag retains the default |
 
-### How it works
+The HMM handles residual internal stops by re-decoding locally with a 300 bp flank, then retrying spans that fit within 20 kb. Remaining failures are split and checked for complete open reading frames. The Python API supports `rescue=False` to disable rescue while retaining the dynamic-programming guard, or `internal_stop_guard=False` for unguarded HMM diagnostics.
 
-1. **Predict** — the genome is scanned in 8 192 bp windows on both the forward strand and the reverse complement. With `--stride 2048` each base is covered by four overlapping windows whose softmax probabilities are averaged, which measurably improves boundary quality. Per-base 17-class probabilities, phase probabilities and boundary scores are cached per contig under `--probs-dir`.
-2. **Decode** — the `hmm` decoder converts the cached arrays into gene models with a 15-state phase-aware Viterbi (ATG start → frame-tracking CDS states → GT/GC/AT..AG introns with hard splice constraints → stop codon → UTR), applies empirical intron/exon length priors and split-gene rescue, and uses the phase head. `+` strand genes come from the forward arrays; `−` strand genes come from the reverse-complement arrays and are mirrored back into forward genomic coordinates.
-3. **Pad** — gene/mRNA footprints are extended by `--pad` bp (gap-capped between neighbours and clamped to `[1, contig_length]`) to recover UTR-flanked spans; CDS/exon coordinates and `Parent` links are never touched. The default is 200.
+## 3. How decoding works
 
-Throughput: ~3 Mb/min on an RTX 5090 D at `--stride 2048`; decoding adds ~1 s/contig-Mb on CPU. Re-tuning decoder settings (stride, pad, phase floor, overlap policy) reuses the cached npz via `--skip-predict` without re-running inference.
+The predictor scans the forward sequence and its reverse complement in overlapping windows. It normalizes ambiguous bases to `N`. Each position receives one intergenic probability and four BILOU probabilities for each of CDS, intron, 5′ UTR and 3′ UTR. B, I, L and U denote the beginning, interior, last base and a single-base feature in transcription order.
 
----
+**Splice-Graph** decodes each strand independently.
 
-## 3. Output
+1. Build a graph of candidate starts, stops, splice donors and acceptors. Score exon and intron connections with the model's boundary, coding, intron and phase probabilities, plus empirical length priors.
+2. Track the reading frame across junctions and reject in-frame stops, including stops split across exons. Retain complete CDS chains of at least 150 bp with an ATG start and a terminal TAA, TAG or TGA. Short unresolved runs of up to three bases can occur within an exon.
+3. Use three scoring profiles (`boundary`, `tight`, `splice`) to vote on exact CDS chains. Weighted interval scheduling selects compatible chains per strand, with weight proportional to CDS length times the square root of the vote count. Opposite-strand genes can overlap.
+4. Extend the selected chains with supported contiguous terminal UTRs. Convert reverse-strand predictions to forward genomic coordinates before writing GFF3.
 
-`annotation.gff3` — standard GFF3 with `ID`/`Parent` hierarchy:
+These constraints favor complete coding genes. Short ORFs below 150 bp, partial genes at contig ends and alternative isoforms are outside the default decoder's scope.
 
-| Feature | Description |
-|---------|-------------|
-| `gene` | Gene footprint (CDS span ± detected UTRs, padded by `--pad`) |
-| `mRNA` | Single transcript per gene (`<gene>.t1`) |
-| `exon` | Exonic intervals (CDS + UTR segments merged across introns) |
-| `CDS` | Coding segments with reading-frame phase (0/1/2) in column 8 |
-| `five_prime_UTR` / `three_prime_UTR` | UTR segments when predicted (kept unpadded) |
+### Cache and Python API
 
-Example from `--decoder hmm --pad 0` on `data/gene_annotation/test_genome.fa` (unpadded coordinates):
+The NPZ files contain `contig_name` and the following arrays for each strand. Reverse arrays follow the reverse complement.
 
+| Arrays | Shape | Use |
+|---|---|---|
+| `fwd_probs17`, `rev_probs17` | (L, 17) | Per-base BILOU probabilities cached as float16 |
+| `fwd_phase`, `rev_phase` | (L, 4) | Frame probabilities. Missing phase arrays give uniform evidence |
+| `fwd_bnd`, `rev_bnd` | (L,) | Boundary scores for the HMM |
+
+Splice-Graph requires both BILOU arrays for cached decoding. It checks contig coverage, dimensions, finite values and probability sums. A missing contig or incompatible array stops the run. For custom length priors, provide an NPZ with finite, nonempty 1D arrays named `intron` and `exon` containing peak-normalized log probabilities indexed by length.
+
+```python
+from scripts.gene_annotation.lib import decode_core
+
+seqs = decode_core.load_fasta("data/gene_annotation/test_genome.fa")
+genes = decode_core.decode_cached(
+    "test_contig", seqs["test_contig"], "annotation.gff3.probs/test_contig.npz"
+)
 ```
-test_contig  FungiHelixSeek  gene   11    1168  .  +  .  ID=FungiHelixSeek_test_contig_g1
-test_contig  FungiHelixSeek  mRNA   11    1168  .  +  .  ID=FungiHelixSeek_test_contig_g1.t1;Parent=FungiHelixSeek_test_contig_g1
-test_contig  FungiHelixSeek  exon   11    1168  .  +  .  Parent=FungiHelixSeek_test_contig_g1.t1
-test_contig  FungiHelixSeek  CDS    11    1168  .  +  0  Parent=FungiHelixSeek_test_contig_g1.t1
+
+For in-memory arrays, use `decode_core.decode_contig(name, seq, p17, phase, p17_r=rev17, p_phase_r=rev_phase)`. Omit reverse inputs to decode the forward strand alone. Both APIs return gene dictionaries with **0-based inclusive** genomic intervals. To match the HMM CLI through the Python API, pass `decoder="hmm", phase_floor=0.0625` and supply the boundary arrays. The HMM array API defaults to a phase floor of 0.
+
+## 4. GFF3 output
+
+Coordinates are **1-based inclusive** in GFF3. Gene IDs use `<source>_<contig>_g<N>` with one counter in FASTA order. Each gene has a single mRNA named `<gene>.t1`. Both decoders cap gene and mRNA padding at neighboring gap midpoints and contig ends. Exon, CDS and UTR coordinates stay fixed. CDS phase is computed in transcription order on both strands.
+
+The graph adds two mRNA attributes. `path_support` counts the voting profiles that selected the exact CDS chain (1–3). `cds_N_count` counts ambiguous bases in the spliced CDS. The HMM retains its original attributes.
+
+The first gene from the example run with default padding illustrates how the gene span extends beyond the observed exon.
+
+```text
+##gff-version 3
+test_contig	FungiHelixSeek	gene	1	1368	.	+	.	ID=FungiHelixSeek_test_contig_g1
+test_contig	FungiHelixSeek	mRNA	1	1368	.	+	.	ID=FungiHelixSeek_test_contig_g1.t1;Parent=FungiHelixSeek_test_contig_g1;path_support=3;cds_N_count=0
+test_contig	FungiHelixSeek	exon	11	1168	.	+	.	Parent=FungiHelixSeek_test_contig_g1.t1
+test_contig	FungiHelixSeek	CDS	11	1168	.	+	0	Parent=FungiHelixSeek_test_contig_g1.t1
 ```
 
-The default HMM (`--decoder hmm`) uses `--pad 200`, so its gene footprint can be wider than the CDS/UTR span above.
+When supported, the writer adds `five_prime_UTR` and `three_prime_UTR` features and includes them in the terminal exons.
 
-The HMM writes standard GFF3 schema. Internal coordinates are 0-based inclusive and converted to 1-based inclusive GFF3 at the writer boundary. Gene IDs follow `<source>_<contig>_g<N>` with one global counter in FASTA order; each mRNA is `<gene>.t1`. CDS phase, `Parent` links, exon rows, and the HMM's single `u5` / `u3` intervals are preserved as one `five_prime_UTR` and one `three_prime_UTR` row when predicted.
+## Decoder comparison
 
-`<out>.probs/<contig>.npz` — cached probability arrays (`fwd/rev_probs17` (L,17) float16, `fwd/rev_phase` (L,4), `fwd/rev_bnd` (L,)), one file per contig. Cached reverse-strand arrays are reverse-complement oriented: the HMM decodes the reverse-complement sequence and mirrors coordinates back into forward genomic order.
+Both decoders used the same two-strand probability caches for *Serendipita indica*, *Phellinidium pouzarii* and *Lasallia pustulata*. Within each species, contigs were sorted by decreasing length, breaking ties by ID. The third contig in each group of five was used for graph parameter selection. The table reports the **2,962 held-out contigs** across those same species, with equal weight per species.
 
-Legacy compatibility: `--decoder hmm --pad 200 --hmm-legacy` reproduces the historical HMM output byte-for-byte, and serial versus parallel decoding is identical. Without `--hmm-legacy` the HMM path applies four corrections — strand-correct gene scoring during overlap resolution, in-place `u5`/`u3` mirroring, the default `--phase-floor 0.0625`, and contig-end padding clamps — plus the default-on internal-stop guard, so its output intentionally differs from the historical HMM. `--hmm-legacy` implicitly disables the internal-stop guard (legacy replay bypasses it entirely), while explicit `--internal-stop-guard` alongside `--hmm-legacy` is rejected. `--hmm-legacy` intentionally retains the historical unclamped padding as a replay-only exception.
+| Decoder | Transcript F1 | CDS exon F1 | CDS base F1 |
+|---|---:|---:|---:|
+| HMM | 35.78% | 69.09% | 89.28% |
+| **Splice-Graph** | **45.29%** | **75.77%** | **90.23%** |
+| Change in percentage points | +9.51 | +6.69 | +0.94 |
 
----
+Transcript scoring requires an exact match of the ordered CDS intervals on the same contig and strand. CDS exon scoring requires exact segment boundaries. Base scoring uses the union of CDS positions per strand. Changes are calculated before rounding. Base-level gains varied by species and were concentrated in *P. pouzarii*. These results measure held-out contigs from the species used for parameter selection. Performance on additional species requires independent evaluation.
 
-## Requirements
+## Implementation
 
-- Python ≥ 3.12
-- GPU recommended (bf16 autocast on CUDA); CPU works but is slow
-- Deps: `numpy` for decoding; `torch`, `transformers`, `safetensors` for inference
-- The decoder requires no external checkout or CLI
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `annotate_genome.py` | Main entry: FASTA → probabilities → HMM → GFF3 |
-| `decoder/` | 15-state phase-aware HMM Viterbi and GFF writer |
-| `decoder/length_priors.npz` | Empirical intron/exon length priors used by the HMM |
-| `lib/predict_core.py` | Sliding-window inference + model loading (HF cache workaround) |
-| `lib/decode_core.py` | Probability npz → HMM gene models; rejects removed decoder names |
-| `lib/extend_core.py` | Gap-capped gene-span padding |
-| `data/gene_annotation/phase_head_fungi.npz` | Frozen 4-class phase head used by the HMM |
-| `data/gene_annotation/test_genome.fa` | 80 kb *S. pombe* test contig |
+- [annotate_genome.py](annotate_genome.py) runs inference, dispatches decoding and writes the final GFF3.
+- [lib/predict_core.py](lib/predict_core.py) loads the checkpoint and [phase head](../../data/gene_annotation/phase_head_fungi.npz).
+- [lib/decode_core.py](lib/decode_core.py) provides the shared cache and array APIs.
+- [decoder/splice_graph.py](decoder/splice_graph.py) implements the fungal graph, adapted from PlantHelixSeek under the [MIT license](decoder/LICENSE.splice_graph).
+- [decoder/viterbi.py](decoder/viterbi.py) implements the optional HMM. Both decoders use [length priors](decoder/length_priors.npz) loaded by [decoder/priors.py](decoder/priors.py).
+- [decoder/gff_writer.py](decoder/gff_writer.py) and [lib/extend_core.py](lib/extend_core.py) handle GFF3 features and padding.

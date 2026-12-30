@@ -30,9 +30,8 @@ def pad_gene_spans(
     """Extend gene and mRNA start/end by ``pad`` bp without crossing the
     midpoint of the intergenic gap to a neighbouring gene.
 
-    When ``contig_lengths`` maps a seqid to its length, the padded span is
-    additionally clamped to ``[1, length]``.  Omitting the mapping keeps the
-    historical no-upper-clamp behaviour for byte-exact legacy replay.
+    Both decoders supply ``contig_lengths`` to clamp padded spans to
+    ``[1, length]`` for each FASTA record.
     """
     if pad < 0:
         raise ValueError(f"pad must be >= 0, got {pad}")

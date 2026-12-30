@@ -248,8 +248,8 @@ data/gene_annotation_dataset/
 **/._.DS_Store
 GUI
 
-# Local experiment tests only (not for version control)
-tests/gene_annotation/
+# Local tests and experiments
+/tests/
 
 # uv virtual environment (named FungiHelixSeek per docs/installation.md)
 FungiHelixSeek/

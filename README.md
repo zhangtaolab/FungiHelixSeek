@@ -128,9 +128,11 @@ FungiHelixSeek ships with **1 pretrained base model** and **14 task-specific fin
 
 **Genome Annotation (1)** — gene structure prediction:
 
-| Model Name              | Task                                             | Labels     | Key Result (11-species mean)                               | Model Download                                                                                                                             |
+| Model Name              | Task                                             | Labels     | Key Result                                                 | Model Download                                                                                                                             |
 | ----------------------- | ------------------------------------------------ | ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `FungiHelixSeek-Anno` | Per-nucleotide gene features → GFF3 (BILOU + phase-aware HMM) | 17 (BILOU) | CDS base F1 **0.943** (8-species mean) | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno) |
+| `FungiHelixSeek-Anno` | Per-nucleotide gene features → GFF3 with Splice-Graph | 17 (BILOU) | [Three-species comparison](scripts/gene_annotation/README.md#decoder-comparison) on held-out contigs · transcript F1 **45.29%**, CDS exon F1 **75.77%**, CDS base F1 **90.23%** | [🤗 HF](https://huggingface.co/zhangtaolab/FungiHelixSeek-Anno) · [🧩 MS](https://www.modelscope.cn/models/zhangtaolab/FungiHelixSeek-Anno) |
+
+The original eight-species benchmark reported **0.943** mean CDS base F1 with the HMM decoder. The two evaluations use different species and splits.
 
 **Epigenomics (12)** — histone-mark region prediction (all binary, 500 bp):
 
@@ -327,7 +329,7 @@ Two flagship downstream tasks ship with dedicated, end-to-end pipelines:
 | Pipeline                                                                   | Task                                     | Model                       | Highlights                                                       |
 | -------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- | ---------------------------------------------------------------- |
 | [scripts/species_classification/](scripts/species_classification/README.md) | 6-level ITS taxonomic classification     | `FungiHelixSeek-Taxonomy` | FASTA → taxonomy CSV; multi-head + hierarchical label smoothing |
-| [scripts/gene_annotation/](scripts/gene_annotation/README.md)               | Genome → GFF3 gene structure prediction | `FungiHelixSeek-Anno`     | Sliding-window inference + phase-aware HMM decoding |
+| [scripts/gene_annotation/](scripts/gene_annotation/README.md)               | Genome → GFF3 gene structure prediction | `FungiHelixSeek-Anno`     | Splice-Graph by default, optional 15-state HMM |
 
 ```bash
 # Taxonomy: classify ITS barcodes
@@ -336,12 +338,20 @@ python scripts/species_classification/predict.py \
     --input_fasta your_its.fasta \
     --output tmp/taxonomy.csv
 
-# Annotation: annotate a fungal genome
+# Annotate a fungal genome with the default Splice-Graph decoder
 python scripts/gene_annotation/annotate_genome.py \
     --genome-fasta your_genome.fa.gz \
     --model-path models/FungiHelixSeek-Anno \
     --out your_genome.gff3
+
+# Compare the HMM on the same cached probabilities
+python scripts/gene_annotation/annotate_genome.py \
+    --genome-fasta your_genome.fa.gz \
+    --skip-predict --probs-dir your_genome.gff3.probs \
+    --decoder hmm --out your_genome.hmm.gff3
 ```
+
+Splice-Graph uses the existing annotation checkpoint and phase head. It needs no additional training or ranker. For an existing environment, install the new dependency with `uv pip install "numba>=0.61.0"`. Use `--decoder hmm` to select the 15-state HMM.
 
 > 📖 Each pipeline has a detailed README with arguments, output formats, training recipes, and benchmark tables.
 
@@ -437,7 +447,7 @@ FungiHelixSeek/
 ├── data/
 │   ├── Bio_finetune_data/             # 12 histone-mark datasets (download)
 │   ├── species_classification/        # ITS barcode datasets (download)
-│   ├── gene_annotation/               # Decoder priors + test genome fixture
+│   ├── gene_annotation/               # Phase head + test genome fixture
 │   ├── gene_annotation_dataset/       # Annotation fine-tune data (download)
 │   └── test_data/                     # Smoke-test fixtures
 ├── scripts/

@@ -11,6 +11,7 @@ from __future__ import annotations
 import gzip
 import importlib
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -39,20 +40,35 @@ def read_fasta(path: Path) -> dict[str, str]:
     seqs: dict[str, str] = {}
     name: str | None = None
     chunks: list[str] = []
+
+    def finish_record():
+        if name is None:
+            return
+        if not chunks:
+            raise ValueError(f"{path}: empty sequence for contig {name}")
+        if name in seqs:
+            raise ValueError(f"{path}: duplicate contig ID {name}")
+        seqs[name] = "".join(chunks).upper()
+
     with opener(path, "rt") as fh:
         for line in fh:
             line = line.strip()
             if not line:
                 continue
             if line.startswith(">"):
-                if name is not None:
-                    seqs[name] = "".join(chunks).upper()
-                name = line[1:].split()[0]
+                finish_record()
+                header = line[1:].split(maxsplit=1)
+                if not header:
+                    raise ValueError(f"{path}: missing FASTA contig ID")
+                name = header[0]
                 chunks = []
-            elif name is not None:
+            elif name is None:
+                raise ValueError(f"{path}: expected a FASTA header before sequence data")
+            else:
                 chunks.append(line)
-    if name is not None:
-        seqs[name] = "".join(chunks).upper()
+    finish_record()
+    if not seqs:
+        raise ValueError(f"{path}: empty FASTA")
     return seqs
 
 
@@ -173,9 +189,9 @@ def load_model(model_path: Path, device: torch.device, phase_head: Path | None):
     if builtin is not None and hasattr(builtin, "weight"):
         weight, bias = builtin.weight.detach().float(), builtin.bias.detach().float()
     elif phase_head is not None and Path(phase_head).is_file():
-        z = np.load(str(phase_head))
-        weight = torch.from_numpy(z["weight"]).float()
-        bias = torch.from_numpy(z["bias"]).float()
+        with np.load(phase_head) as z:
+            weight = torch.from_numpy(z["weight"]).float()
+            bias = torch.from_numpy(z["bias"]).float()
 
     has_phase = weight is not None and bias is not None
     if weight is not None and bias is not None:
@@ -204,6 +220,8 @@ def predict_contig(model, tokenizer, seq: str, device: torch.device,
                    stride: int = STRIDE, overlap_avg: bool = True):
     """Per-base 17-class probabilities, 4-class phase probabilities and
     boundary scores for one contig."""
+    # Preserve one token per base, including runs of IUPAC ambiguity codes.
+    seq = re.sub("[^ACGTN]", "N", seq.upper())
     length = len(seq)
     starts = _window_starts(length, window, stride)
     acc17 = np.zeros((length, N_LABELS), dtype=np.float64)

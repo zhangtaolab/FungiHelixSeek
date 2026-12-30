@@ -51,6 +51,7 @@ dependencies = [
     "evaluate>=0.4.0",
     "accelerate>=0.20.0",
     "numpy>=1.24.0",
+    "numba>=0.61.0",
     "einops>=0.7.0",
     "pandas>=2.0.0",
     "scikit-learn>=1.3.0",
@@ -91,8 +92,12 @@ Repository = "https://github.com/zhangtaolab/FungiHelixSeek.git"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["scripts*"]
-exclude = ["tests*", "venv*", ".venv*", "FungiHelixSeek*", ".git*", "models*", "data*", "instruct*"]
+include = ["scripts*", "data.gene_annotation"]
+exclude = ["tests*", "venv*", ".venv*", "FungiHelixSeek*", ".git*", "models*", "instruct*"]
+
+[tool.setuptools.package-data]
+"data.gene_annotation" = ["phase_head_fungi.npz"]
+"scripts.gene_annotation.decoder" = ["length_priors.npz", "LICENSE.splice_graph"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

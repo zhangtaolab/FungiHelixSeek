@@ -3,6 +3,7 @@ import logging
 import numpy as np
 
 from . import states as ST
+from .priors import DEFAULT_PRIORS, load_length_priors
 
 NEG = -1e9
 TRANS_LOG = -2.0
@@ -28,13 +29,7 @@ def _length_tables():
     """Empirical log-pdf penalties (peak-normalized) from 60 train species."""
     global _LEN_TABLE
     if _LEN_TABLE is None:
-        from pathlib import Path
-        path = Path(__file__).resolve().with_name("length_priors.npz")
-        if path.exists():
-            z = np.load(path)
-            _LEN_TABLE = (z["intron"], z["exon"])
-        else:
-            _LEN_TABLE = False
+        _LEN_TABLE = load_length_priors() if DEFAULT_PRIORS.exists() else False
     return _LEN_TABLE
 
 
@@ -93,7 +88,7 @@ def build_emissions(seq, p17, p_phase, p_bnd):
     Interiors use coarse class probabilities (sum of B/I/L/U per structure);
     BILUO boundary evidence enters only at the gene-terminal states S0
     (B-CDS) and STOP2 (L-CDS), blended with the coarse floor by BND_MIX.
-    Splice-junction edges use the legacy p_bnd aggregate bonus in the DP.
+    Splice-junction edges use the CDS and intron signals in _edge_emission.
     """
     L = len(seq)
     is_A, is_T, is_G, atg, stop_start, donor_ok, acceptor_ok = \
@@ -179,6 +174,8 @@ def viterbi_decode(seq, p17, p_phase, p_bnd, len_prior=True,
     constraints_active = bool(
         internal_stop_guard or forbidden_acceptors or forbidden_cds)
     track_runs = bool(len_prior or constraints_active)
+    # A custom pair is local to this decode, including any rescue passes.
+    tables = len_prior if isinstance(len_prior, tuple) else len_prior and _length_tables()
     edges = ST.transitions()
     if single_gene:
         edges = [(s, d) for s, d in edges
@@ -212,7 +209,6 @@ def viterbi_decode(seq, p17, p_phase, p_bnd, len_prior=True,
                     + em[p, dst]
             if len_prior and dp[src] > NEG / 2:
                 d = p - run_start[src]
-                tables = _length_tables()
                 if src in _INT_GROUP and dst not in _INT_GROUP:
                     if tables:
                         score += _len_penalty(d, tables[0])
