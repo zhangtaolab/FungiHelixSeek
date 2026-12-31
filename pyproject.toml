@@ -46,6 +46,7 @@ classifiers = [
 
 dependencies = [
     "transformers==4.49.0",
+    "safetensors>=0.4.1",
     "tokenizers>=0.19.0",
     "datasets>=2.10.0",
     "evaluate>=0.4.0",
@@ -96,8 +97,8 @@ include = ["scripts*", "data.gene_annotation"]
 exclude = ["tests*", "venv*", ".venv*", "FungiHelixSeek*", ".git*", "models*", "instruct*"]
 
 [tool.setuptools.package-data]
-"data.gene_annotation" = ["phase_head_fungi.npz"]
-"scripts.gene_annotation.decoder" = ["length_priors.npz", "LICENSE.splice_graph"]
+"data.gene_annotation" = ["evaluation/*.gff3"]
+"scripts.gene_annotation.decoder" = ["LICENSE.splice_graph"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

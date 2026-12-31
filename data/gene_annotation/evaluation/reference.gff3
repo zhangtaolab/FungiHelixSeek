@@ -1,0 +1,8 @@
+##gff-version 3
+##sequence-region example 1 840
+example	.	gene	1	840	.	+	.	ID=ref_gene
+example	.	mRNA	1	840	.	+	.	ID=R;Parent=ref_gene
+example	.	CDS	1	120	.	+	0	Parent=R
+example	.	CDS	241	360	.	+	0	Parent=R
+example	.	CDS	481	600	.	+	0	Parent=R
+example	.	CDS	721	840	.	+	0	Parent=R

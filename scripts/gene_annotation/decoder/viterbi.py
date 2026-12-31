@@ -3,7 +3,7 @@ import logging
 import numpy as np
 
 from . import states as ST
-from .priors import DEFAULT_PRIORS, load_length_priors
+from .priors import load_length_priors
 
 NEG = -1e9
 TRANS_LOG = -2.0
@@ -29,7 +29,7 @@ def _length_tables():
     """Empirical log-pdf penalties (peak-normalized) from 60 train species."""
     global _LEN_TABLE
     if _LEN_TABLE is None:
-        _LEN_TABLE = load_length_priors() if DEFAULT_PRIORS.exists() else False
+        _LEN_TABLE = load_length_priors()
     return _LEN_TABLE
 
 

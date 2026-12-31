@@ -346,6 +346,8 @@ python scripts/gene_annotation/annotate_genome.py \
 
 Replace the example FASTA with your `.fa` or `.fa.gz` file. Find the predictions in `tmp/anno/annotation.gff3`.
 
+If you have a reference GFF3 for the same assembly, [evaluate your predictions](scripts/gene_annotation/README.md#evaluate-predictions) at the transcript, exon and base levels. The guide includes a small example you can run without a GPU or model weights.
+
 ---
 
 ## Fine-tune Datasets
@@ -433,12 +435,12 @@ FungiHelixSeek/
 ├── models/                            # Model weights (download separately)
 │   ├── FungiHelixSeek/                #   Base model (263M, MLM)
 │   ├── FungiHelixSeek-Taxonomy/       #   ITS taxonomy model
-│   ├── FungiHelixSeek-Anno/           #   Gene annotation model
+│   ├── FungiHelixSeek-Anno/           #   Annotation model, phase head and length priors
 │   └── finetuned/                     #   12 epigenomic models
 ├── data/
 │   ├── Bio_finetune_data/             # 12 histone-mark datasets (download)
 │   ├── species_classification/        # ITS barcode datasets (download)
-│   ├── gene_annotation/               # Phase head + test genome fixture
+│   ├── gene_annotation/               # Test genome and GFF3 evaluation examples
 │   ├── gene_annotation_dataset/       # Annotation fine-tune data (download)
 │   └── test_data/                     # Smoke-test fixtures
 ├── scripts/

@@ -2,7 +2,7 @@
 """Sliding-window inference for the FungiHelixSeek-Anno token classifier.
 
 The checkpoint ships only the 17-class BILOU classifier; the 4-class reading
-frame head is a frozen linear probe (``phase_head_fungi.npz``) applied to the
+frame head is a frozen linear probe (``phase_head.safetensors``) applied to the
 final hidden states. Per-base outputs are averaged over overlapping windows.
 """
 
@@ -21,7 +21,8 @@ import torch
 logger = logging.getLogger(__name__)
 
 WINDOW = 8192
-STRIDE = 2048
+STRIDE = 4096
+PHASE_HEAD_NAME = "phase_head.safetensors"
 MODEL_DTYPE = torch.bfloat16
 NON_CUDA_MODEL_DTYPE = torch.float32
 ATTN_IMPLEMENTATION = "sdpa"
@@ -159,9 +160,30 @@ def _validate_loaded_model(
     return actual_attention, dict(sorted(dtype_counts.items())), allowed_fp32
 
 
-def load_model(model_path: Path, device: torch.device, phase_head: Path | None):
-    """Load the token classifier plus an optional external phase head.
+def _read_phase_head(path: Path) -> tuple[torch.Tensor, torch.Tensor]:
+    """Load the model's phase head or an explicitly supplied legacy NPZ."""
+    from safetensors import SafetensorError
+    from safetensors.torch import load_file
 
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Phase head not found at {path}. Download the complete annotation model "
+            "or specify --phase-head.")
+    try:
+        if path.suffix.lower() == ".npz":
+            with np.load(path, allow_pickle=False) as data:
+                return torch.from_numpy(data["weight"]), torch.from_numpy(data["bias"])
+        state = load_file(str(path), device="cpu")
+        prefix = "" if "weight" in state else "phase_head."
+        return state[prefix + "weight"], state[prefix + "bias"]
+    except (KeyError, SafetensorError, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid phase head {path}: {exc}") from exc
+
+
+def load_model(model_path: Path, device: torch.device, phase_head: Path | str | None = "auto"):
+    """Load the token classifier and its phase head from the same directory.
+
+    An explicit file overrides the default. Pass None to disable phase prediction.
     Returns ``(model, tokenizer, has_phase)``.
     """
     from transformers import AutoModelForTokenClassification, AutoTokenizer
@@ -184,20 +206,25 @@ def load_model(model_path: Path, device: torch.device, phase_head: Path | None):
         device, ATTN_IMPLEMENTATION, actual_attention, target_dtype,
         dtype_counts, allowed_fp32)
 
-    weight = bias = None
+    if phase_head is None:
+        return model, tokenizer, False
     builtin = getattr(model, "phase_head", None)
-    if builtin is not None and hasattr(builtin, "weight"):
-        weight, bias = builtin.weight.detach().float(), builtin.bias.detach().float()
-    elif phase_head is not None and Path(phase_head).is_file():
-        with np.load(phase_head) as z:
-            weight = torch.from_numpy(z["weight"]).float()
-            bias = torch.from_numpy(z["bias"]).float()
+    if phase_head == "auto" and builtin is not None:
+        weight, bias = builtin.weight.detach(), builtin.bias.detach()
+    else:
+        path = model_path / PHASE_HEAD_NAME if phase_head == "auto" else Path(phase_head)
+        weight, bias = _read_phase_head(path)
+        logger.info("Loaded phase head from %s", path)
 
-    has_phase = weight is not None and bias is not None
-    if weight is not None and bias is not None:
-        model._anno_phase_head = (
-            weight.to(device), bias.to(device))
-    return model, tokenizer, has_phase
+    width = getattr(model.config, "hidden_size", None)
+    if (weight.ndim != 2 or weight.shape[0] != N_PHASE or bias.shape != (N_PHASE,)
+            or (width is not None and weight.shape[1] != width)
+            or not torch.isfinite(weight).all() or not torch.isfinite(bias).all()):
+        raise ValueError(
+            f"Expected a finite phase weight of shape ({N_PHASE}, {width}) and "
+            f"bias ({N_PHASE},), got {tuple(weight.shape)} and {tuple(bias.shape)}")
+    model._anno_phase_head = weight.float().to(device), bias.float().to(device)
+    return model, tokenizer, True
 
 
 def _window_starts(length: int, window: int, stride: int) -> list[int]:

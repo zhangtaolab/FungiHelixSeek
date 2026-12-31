@@ -1,0 +1,10 @@
+##gff-version 3
+##sequence-region example 1 840
+example	.	gene	1	360	.	+	.	ID=pred_gene1
+example	.	mRNA	1	360	.	+	.	ID=P1;Parent=pred_gene1
+example	.	CDS	1	120	.	+	0	Parent=P1
+example	.	CDS	241	360	.	+	0	Parent=P1
+example	.	gene	541	840	.	+	.	ID=pred_gene2
+example	.	mRNA	541	840	.	+	.	ID=P2;Parent=pred_gene2
+example	.	CDS	541	600	.	+	0	Parent=P2
+example	.	CDS	721	840	.	+	0	Parent=P2

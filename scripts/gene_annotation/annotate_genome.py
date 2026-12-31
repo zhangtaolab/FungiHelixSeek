@@ -19,18 +19,16 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+from decoder.priors import DEFAULT_MODEL_DIR, PRIORS_NAME, load_length_priors  # noqa: E402
 from lib import predict_core, decode_core, extend_core  # noqa: E402
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s [%(levelname)s] %(message)s",
                     datefmt="%Y-%m-%d %H:%M:%S")
 logger = logging.getLogger("annotate")
-
-DEFAULT_PHASE_HEAD = REPO_ROOT / "data" / "gene_annotation" / "phase_head_fungi.npz"
 
 
 def resolve_device(target: str):
@@ -52,13 +50,7 @@ def run_predict(args, probs_dir: Path) -> None:
     if len(set(cache_names.values())) != len(seqs):
         raise ValueError("Contig IDs collide after replacing '/' with '_' in cache names")
     device = torch.device(resolve_device(args.device))
-    phase_head = None
-    if args.phase_head and args.phase_head.lower() != "none":
-        phase_head = Path(args.phase_head)
-        if not phase_head.exists():
-            logger.warning("phase head %s not found -- continuing without it",
-                           phase_head)
-            phase_head = None
+    phase_head = None if args.phase_head.lower() == "none" else args.phase_head
     model, tokenizer, has_phase = predict_core.load_model(
         Path(args.model_path), device, phase_head)
     overlap = args.stride < args.window_size
@@ -154,26 +146,22 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--genome-fasta", required=True,
                     help="input genome FASTA (plain or bgzip/gzip)")
-    ap.add_argument("--model-path", default="models/FungiHelixSeek-Anno",
-                    help="FungiHelixSeek-Anno checkpoint dir (config.json + "
-                         "model.safetensors + *.py architecture code)")
-    ap.add_argument("--phase-head",
-                    default=str(DEFAULT_PHASE_HEAD),
-                    help="npz with the 4-class phase head (weight/bias) used "
-                         "by both decoders; 'none' disables it (uniform "
-                         "phase prior, lower decode quality)")
-    ap.add_argument("--length-priors", default=None,
-                    help="npz with intron/exon length-prior tables "
-                         "(default: the tables shipped in decoder/)")
+    ap.add_argument("--model-path", type=Path, default=DEFAULT_MODEL_DIR,
+                    help="annotation model directory (default %(default)s)")
+    ap.add_argument("--phase-head", default="auto",
+                    help=f"override <model-path>/{predict_core.PHASE_HEAD_NAME} "
+                         "with a safetensors or NPZ file. Use 'none' for uniform phase scores.")
+    ap.add_argument("--length-priors", type=Path,
+                    help=f"override <model-path>/{PRIORS_NAME} with an intron/exon NPZ")
     ap.add_argument("--out", required=True, help="output GFF3 path")
     ap.add_argument("--probs-dir", default=None,
                     help="probability npz cache dir (default <out>.probs)")
     ap.add_argument("--batch-size", type=int, default=16)
-    ap.add_argument("--stride", type=int, default=2048,
-                    help="window step; < window-size enables overlap "
-                         "averaging (recommended 2048)")
-    ap.add_argument("--window-size", type=int, default=8192,
-                    help="inference window (= model max positions)")
+    ap.add_argument("--stride", type=int, default=predict_core.STRIDE,
+                    help="window step in bp (default %(default)s). Predictions "
+                         "are averaged where windows overlap.")
+    ap.add_argument("--window-size", type=int, default=predict_core.WINDOW,
+                    help="inference window in bp (default %(default)s)")
     ap.add_argument("--decoder", choices=decode_core.DECODERS,
                     help="splice-graph (default) or the 15-state phase-aware hmm")
     ap.add_argument("--pad", type=int, default=200,
@@ -231,10 +219,17 @@ def main() -> None:
         Path(str(args.out) + ".probs")
     raw_out = Path(str(args.out) + ".raw")
 
+    if not args.skip_predict and not args.model_path.is_dir():
+        ap.error(f"--model-path {args.model_path} is not a directory")
+    if not args.skip_decode:
+        args.length_priors = args.length_priors or args.model_path / PRIORS_NAME
+        # Check before GPU inference, including for jobs that use worker processes.
+        try:
+            load_length_priors(args.length_priors)
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
+        logger.info("Using length priors from %s", args.length_priors)
     if not args.skip_predict:
-        if not Path(args.model_path).exists():
-            ap.error(f"--model-path {args.model_path} does not exist "
-                     "(see README section 1. Download)")
         try:
             run_predict(args, probs_dir)
         except (ValueError, FileNotFoundError) as exc:
