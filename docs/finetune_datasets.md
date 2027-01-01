@@ -23,7 +23,7 @@ This document details the **3 dataset repos** and **14 fine-tuned models** in th
 | `FungiHelixSeek-H3K27ac` | binary | fungi-histone-modifications (H3K27ac) ★ | `models/finetuned/FungiHelixSeek-H3K27ac` | `.../H3K27ac` |
 | `FungiHelixSeek-H3K27me3` | binary | fungi-histone-modifications (H3K27me3) ★ | `models/finetuned/FungiHelixSeek-H3K27me3` | `.../H3K27me3` |
 
-> ★ `H3K27ac` and `H3K27me3` were built from public fungal datasets; the other 10 subsets are sourced from the [GUE EMP benchmark](https://github.com/lingxinzhou/GUE) (*S. cerevisiae*, 500 bp windows).
+> ★ `H3K27ac` and `H3K27me3` use public ChIP–seq data for *Pyricularia oryzae* Guy11. The other ten subsets come from the [GUE EMP benchmark](https://github.com/lingxinzhou/GUE) (*S. cerevisiae*, 500 bp windows).
 
 Download any epigenomic model directly:
 
@@ -40,7 +40,7 @@ done; wait
 
 ### fungi-histone-modifications — 12 binary tasks
 
-- **Task**: Predict whether a 500 bp fungal genomic region carries a given histone mark.
+- Each model predicts histone occupancy or modification from a 500 bp fungal DNA window.
 - **Subsets (12)**: `H3`, `H3K4me1`, `H3K4me2`, `H3K4me3`, `H3K9ac`, `H3K14ac`, `H3K36me3`, `H3K79me3`, `H4`, `H4ac` (GUE) + `H3K27ac`, `H3K27me3` (fungal public data)
 - **Format**: per-subset `train/dev/test.csv` with `sequence,label` columns
 - **Models**: 12 models, one per subset — see mapping above
@@ -49,7 +49,7 @@ done; wait
 ### fungi-its-barcodes — 6-level taxonomy
 
 - **Task**: Assign fungal ITS barcode sequences to phylum → class → order → family → genus → species.
-- **Files**: `trainset.fasta` (~1.5 M references), `trainset_valid.fasta`, `test1.fasta` (yeast), `test2.fasta` (filamentous), `test3.fasta` (large-scale benchmark, 367k sequences), `top50.fasta` (demo)
+- Training uses `trainset.fasta` (5,230,185 references) and `trainset_valid.fasta`. The dataset also contains `test1.fasta` (yeast), `test2.fasta` (filamentous fungi), `test3.fasta` (large-scale benchmark) and `top50.fasta` (demo).
 - **Format**: UNITE-style FASTA headers — `>accession|k__Fungi;p__…;c__…;o__…;f__…;g__…;s__…|SH_id`
 - **Source**: UNITE + INSD for Fungi (Abarenkov et al. 2023, [doi:10.15156/bio/2938065](https://doi.org/10.15156/bio/2938065)); partition follows the MyCoAI release (Romeijn et al. 2024, [doi:10.1111/1755-0998.14006](https://doi.org/10.1111/1755-0998.14006))
 - **Model**: `FungiHelixSeek-Taxonomy`
@@ -59,7 +59,9 @@ done; wait
 ### FungiHelixSeek-Anno (dataset) — gene structure
 
 - **Task**: Per-nucleotide gene-feature labeling (17 BILOU tags over CDS / intron / 5′UTR / 3′UTR / intergenic) on 8,192 bp genomic windows.
-- **Files**: `train.parquet` (245k species-balanced + intron-tilted windows, 122 fungal species), `val.parquet`, `splits/species_split.tsv`, `species_list.tsv`, `subsample_metadata.json`
+- **Stage 1** uses `stage1/train.parquet` and `stage1/val.parquet` (1,011,176 training windows and 137,014 validation windows from 122 fungal species).
+- **Stage 2** uses `stage2/train.parquet` and `stage2/val.parquet` (245,000 training windows and 5,880 validation windows from 98 of those species). See `stage2/subsample_metadata.json` for the sampling settings.
+- **Shared files** include `species_list.tsv` and `splits/species_split.tsv`.
 - **Model**: `FungiHelixSeek-Anno` (two-stage training: stage-1 dual-head weighted CE → stage-2 intron-weighted continuation)
 - **Pipeline**: [scripts/gene_annotation/README.md](../scripts/gene_annotation/README.md)
 - **Source**: [🤗 dataset](https://huggingface.co/datasets/zhangtaolab/FungiHelixSeek-Anno) · [🧩 ModelScope](https://www.modelscope.cn/datasets/zhangtaolab/FungiHelixSeek-Anno)
@@ -74,7 +76,7 @@ done; wait
 | `FungiHelixSeek-Taxonomy` | `scripts/species_classification/train.py` | 10 | HLS (per-rank ε=0.02) + class-weighted CE, AdamW cosine |
 | `FungiHelixSeek-Anno` | bespoke token-classification pipeline | 2 stages | dual-head (BILOU+phase) weighted CE → intron-weighted continuation |
 
-Per-model dev-set scores are listed in the [main README benchmark table](../README.md#benchmark).
+See the [evaluation methods and results](benchmarks.md) and [per-task F1 scores](epigenomics.csv).
 
 ---
 

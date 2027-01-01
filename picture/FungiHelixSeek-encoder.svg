@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="364" viewBox="0 0 1200 364" role="img" aria-labelledby="t d">
+<title id="t">How FungiHelixSeek predicts a masked base</title><desc id="d">Both flanks of a masked base pass through six Transformer, six Delta and two MLA layers. The verification example predicts T. The encoder has 263 million parameters, about 112 million active per token.</desc>
+<style>svg{--paper:#f4f8f7;--ink:#103341;--sub:#45636b;--rule:#cbdedc;--gray:#8ca8ab;--blue:#22577a;--sea:#00796f;--gold:#a16b14;--pale:#d9efea;--hint:#f9e8c5;--sky:#dcebf4;--white:#fff;--focus:#c68215}
+@media (prefers-color-scheme:dark){svg{--paper:#0e242d;--ink:#ebf5f2;--sub:#b5cbd0;--rule:#2f5059;--gray:#718e97;--blue:#8cc2ea;--sea:#5fdac2;--gold:#f3c672;--pale:#163f41;--hint:#483922;--sky:#1c3b50;--white:#102f36;--focus:#f2bb5d}}
+text{font-family:Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+.serif{font-family:Georgia,"Times New Roman",serif}.caps{letter-spacing:2px}.mono{font-family:"Courier New",monospace}
+@media (prefers-reduced-motion:no-preference){
+ .pulse{animation:pulse 8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+ .packet{animation:packet 8s ease-in-out infinite}
+ .answer{animation:answer 8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+ .read{animation:read 8s ease-out infinite}
+ @keyframes pulse{0%,5%,100%{transform:scaleY(1)}1.8%{transform:scaleY(1.12);filter:brightness(1.32)}}
+ @keyframes packet{0%,11%{stroke-dashoffset:100}19%,87%{stroke-dashoffset:0}98%,100%{stroke-dashoffset:-100}}
+ @keyframes answer{0%,57%,98%,100%{opacity:.76;transform:scale(.95)}65%{opacity:1;transform:scale(1.12)}70%,91%{opacity:1;transform:scale(1)}}
+ @keyframes read{0%,94%,100%{opacity:.88}5%,87%{opacity:1}}
+}</style>
+<rect x="0" y="0" width="1200" height="364" rx="16" fill="var(--paper)"/>
+<text x="165" y="63" font-size="22" font-weight="700" fill="var(--ink)" text-anchor="middle">Masked input</text>
+<g class="read" style="animation-delay:0.00s">
+<rect x="44" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="60" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+</g>
+<g class="read" style="animation-delay:0.09s">
+<rect x="79" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="95" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+</g>
+<g class="read" style="animation-delay:0.18s">
+<rect x="114" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="130" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">T</text>
+</g>
+<g class="read" style="animation-delay:0.27s">
+<rect x="149" y="101" width="32" height="48" rx="6" fill="var(--hint)" stroke="var(--gold)" stroke-width="1.6"/>
+<text x="165" y="134" font-size="26" font-weight="700" fill="var(--gold)" text-anchor="middle" class="mono">?</text>
+</g>
+<g class="read" style="animation-delay:0.36s">
+<rect x="184" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="200" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">G</text>
+</g>
+<g class="read" style="animation-delay:0.45s">
+<rect x="219" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="235" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">T</text>
+</g>
+<g class="read" style="animation-delay:0.54s">
+<rect x="254" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="270" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+</g>
+<text x="165" y="191" font-size="19" font-weight="400" fill="var(--sub)" text-anchor="middle">Single-base tokens</text>
+<text x="1035" y="63" font-size="22" font-weight="700" fill="var(--ink)" text-anchor="middle">Predicted sequence</text>
+<rect x="914" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="930" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+<rect x="949" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="965" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+<rect x="984" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="1000" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">T</text>
+<rect x="1019" y="101" width="32" height="48" rx="6" fill="var(--hint)" stroke="var(--gold)" stroke-width="1.6"/>
+<g class="answer">
+<text x="1035" y="134" font-size="26" font-weight="700" fill="var(--gold)" text-anchor="middle" class="mono">T</text>
+</g>
+<rect x="1054" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="1070" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">G</text>
+<rect x="1089" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="1105" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">T</text>
+<rect x="1124" y="101" width="32" height="48" rx="6" fill="var(--white)" stroke="var(--rule)" stroke-width="1.6"/>
+<text x="1140" y="134" font-size="26" font-weight="700" fill="var(--ink)" text-anchor="middle" class="mono">C</text>
+<text x="1035" y="191" font-size="19" font-weight="400" fill="var(--sub)" text-anchor="middle">Mask recovery</text>
+<path d="M298 125L360 125" stroke="var(--gray)" stroke-width="2" fill="none"/>
+<path d="M355 120.1L362 125l-7 4.8999999999999995" stroke="var(--gray)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M298 125L358 125" stroke="var(--sea)" stroke-width="3" fill="none" class="packet" pathLength="100" stroke-dasharray="100 100"/>
+<path d="M838 125L900 125" stroke="var(--gray)" stroke-width="2" fill="none"/>
+<path d="M895 120.1L902 125l-7 4.8999999999999995" stroke="var(--gray)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M838 125L898 125" stroke="var(--sea)" stroke-width="3" fill="none" class="packet" pathLength="100" stroke-dasharray="100 100"/>
+<text x="600" y="63" font-size="22" font-weight="700" fill="var(--ink)" text-anchor="middle">14-layer HelixSeek encoder</text>
+<g class="pulse" style="animation-delay:1.430s">
+<rect x="393" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="405.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:1.645s">
+<rect x="422" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="434.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:1.860s">
+<rect x="451" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="463.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:2.075s">
+<rect x="480" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="492.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:2.290s">
+<rect x="509" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="521.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:2.505s">
+<rect x="538" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="550.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:2.720s">
+<rect x="567" y="89" width="25" height="72" rx="4" fill="var(--gold)"/>
+<text x="579.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">M</text>
+</g>
+<g class="pulse" style="animation-delay:2.935s">
+<rect x="608" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="620.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:3.150s">
+<rect x="637" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="649.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:3.365s">
+<rect x="666" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="678.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:3.580s">
+<rect x="695" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="707.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:3.795s">
+<rect x="724" y="89" width="25" height="72" rx="4" fill="var(--blue)"/>
+<text x="736.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">T</text>
+</g>
+<g class="pulse" style="animation-delay:4.010s">
+<rect x="753" y="89" width="25" height="72" rx="4" fill="var(--sea)"/>
+<text x="765.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">D</text>
+</g>
+<g class="pulse" style="animation-delay:4.225s">
+<rect x="782" y="89" width="25" height="72" rx="4" fill="var(--gold)"/>
+<text x="794.5" y="132" font-size="18" font-weight="700" fill="var(--paper)" text-anchor="middle">M</text>
+</g>
+<path d="M393.0 169v6h199.0v-6" stroke="var(--gray)" stroke-width="1.4" fill="none"/>
+<path d="M608.0 169v6h199.0v-6" stroke="var(--gray)" stroke-width="1.4" fill="none"/>
+<circle cx="408.55" cy="202" r="6" fill="var(--blue)"/>
+<text x="422.55" y="209" font-size="18" font-weight="500" fill="var(--sub)" text-anchor="start">Transformer</text>
+<circle cx="607.15" cy="202" r="6" fill="var(--sea)"/>
+<text x="621.15" y="209" font-size="18" font-weight="500" fill="var(--sub)" text-anchor="start">KDA</text>
+<circle cx="700.15" cy="202" r="6" fill="var(--gold)"/>
+<text x="714.15" y="209" font-size="18" font-weight="500" fill="var(--sub)" text-anchor="start">MLA</text>
+<path d="M28 232L1172 232" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="150" y="296" font-size="46" font-weight="600" fill="var(--sea)" text-anchor="middle" class="serif">263M</text>
+<text x="150" y="327" font-size="21" font-weight="400" fill="var(--sub)" text-anchor="middle">Parameters</text>
+<path d="M300 257L300 339" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="450" y="296" font-size="46" font-weight="600" fill="var(--ink)" text-anchor="middle" class="serif">≈112M</text>
+<text x="450" y="327" font-size="21" font-weight="400" fill="var(--sub)" text-anchor="middle">Active per token</text>
+<path d="M600 257L600 339" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="750" y="296" font-size="46" font-weight="600" fill="var(--ink)" text-anchor="middle" class="serif">8,192 bp</text>
+<text x="750" y="327" font-size="21" font-weight="400" fill="var(--sub)" text-anchor="middle">Context window</text>
+<path d="M900 257L900 339" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="1050" y="296" font-size="46" font-weight="600" fill="var(--ink)" text-anchor="middle" class="serif">512</text>
+<text x="1050" y="327" font-size="21" font-weight="400" fill="var(--sub)" text-anchor="middle">Features per base</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="837" viewBox="0 0 640 837" role="img" aria-labelledby="t d">
+<title id="t">Histone occupancy and modification benchmarks</title><desc id="d">F1 on twelve tasks. FungiHelixSeek has the highest mean F1 at 0.826, followed by NT-v2 at 0.805. GENERanno leads on H4. Higher scores are better.</desc>
+<style>svg{--paper:#f4f8f7;--ink:#103341;--sub:#45636b;--rule:#cbdedc;--gray:#8ca8ab;--blue:#22577a;--sea:#00796f;--gold:#a16b14;--pale:#d9efea;--hint:#f9e8c5;--sky:#dcebf4;--white:#fff;--focus:#c68215}
+@media (prefers-color-scheme:dark){svg{--paper:#0e242d;--ink:#ebf5f2;--sub:#b5cbd0;--rule:#2f5059;--gray:#718e97;--blue:#8cc2ea;--sea:#5fdac2;--gold:#f3c672;--pale:#163f41;--hint:#483922;--sky:#1c3b50;--white:#102f36;--focus:#f2bb5d}}
+text{font-family:Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+.serif{font-family:Georgia,"Times New Roman",serif}.caps{letter-spacing:2px}.mono{font-family:"Courier New",monospace}
+</style>
+<rect x="0" y="0" width="640" height="837" rx="16" fill="var(--paper)"/>
+<text x="28" y="52" font-size="34" font-weight="700" fill="var(--ink)" text-anchor="start" class="serif">Epigenomic prediction</text>
+<text x="28" y="93" font-size="23" font-weight="400" fill="var(--sub)" text-anchor="start">F1 by task against the top alternative</text>
+<path d="M28 118L612 118" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="28" y="157" font-size="23" font-weight="700" fill="var(--sub)" text-anchor="start">Task</text>
+<text x="230" y="157" font-size="23" font-weight="700" fill="var(--sub)" text-anchor="middle">FHS</text>
+<text x="358" y="157" font-size="23" font-weight="700" fill="var(--sub)" text-anchor="middle">Best other</text>
+<text x="610" y="157" font-size="23" font-weight="700" fill="var(--sub)" text-anchor="end">Other model</text>
+<text x="28" y="204" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3</text>
+<rect x="178" y="174" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="204" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.902</text>
+<rect x="306" y="174" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="204" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.889</text>
+<text x="610" y="204" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="252" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H4</text>
+<rect x="178" y="222" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="230" y="252" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.903</text>
+<rect x="306" y="222" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="358" y="252" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.905</text>
+<text x="610" y="252" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">GENERanno</text>
+<text x="28" y="300" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K4me1</text>
+<rect x="178" y="270" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="300" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.814</text>
+<rect x="306" y="270" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="300" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.804</text>
+<text x="610" y="300" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="348" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K4me2</text>
+<rect x="178" y="318" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="348" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.794</text>
+<rect x="306" y="318" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="348" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.763</text>
+<text x="610" y="348" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="396" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K4me3</text>
+<rect x="178" y="366" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="396" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.783</text>
+<rect x="306" y="366" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="396" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.723</text>
+<text x="610" y="396" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">GENERanno</text>
+<text x="28" y="444" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K9ac</text>
+<rect x="178" y="414" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="444" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.808</text>
+<rect x="306" y="414" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="444" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.796</text>
+<text x="610" y="444" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="492" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K14ac</text>
+<rect x="178" y="462" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="492" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.829</text>
+<rect x="306" y="462" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="492" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.809</text>
+<text x="610" y="492" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="540" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K36me3</text>
+<rect x="178" y="510" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="540" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.851</text>
+<rect x="306" y="510" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="540" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.839</text>
+<text x="610" y="540" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">GENERanno</text>
+<text x="28" y="588" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K79me3</text>
+<rect x="178" y="558" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="588" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.858</text>
+<rect x="306" y="558" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="588" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.847</text>
+<text x="610" y="588" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">ProkBERT</text>
+<text x="28" y="636" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H4ac</text>
+<rect x="178" y="606" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="636" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.798</text>
+<rect x="306" y="606" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="636" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.765</text>
+<text x="610" y="636" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">ProkBERT</text>
+<text x="28" y="684" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K27ac</text>
+<rect x="178" y="654" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="684" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.805</text>
+<rect x="306" y="654" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="684" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.795</text>
+<text x="610" y="684" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<text x="28" y="732" font-size="24" font-weight="500" fill="var(--ink)" text-anchor="start">H3K27me3</text>
+<rect x="178" y="702" width="104" height="42" rx="6" fill="var(--sea)"/>
+<text x="230" y="732" font-size="24" font-weight="700" fill="var(--paper)" text-anchor="middle">0.761</text>
+<rect x="306" y="702" width="104" height="42" rx="6" fill="var(--white)"/>
+<text x="358" y="732" font-size="24" font-weight="400" fill="var(--ink)" text-anchor="middle">0.757</text>
+<text x="610" y="732" font-size="23" font-weight="400" fill="var(--ink)" text-anchor="end">NT-v2</text>
+<path d="M28 768L612 768" stroke="var(--rule)" stroke-width="1" fill="none"/>
+<text x="28" y="808" font-size="22" font-weight="400" fill="var(--sub)" text-anchor="start">FHS = FungiHelixSeek</text>
+<rect x="380" y="790" width="22" height="19" rx="3" fill="var(--sea)"/>
+<text x="414" y="808" font-size="22" font-weight="400" fill="var(--sub)" text-anchor="start">Highest F1</text>
+</svg>
