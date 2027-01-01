@@ -53,17 +53,17 @@ def run_predict(args, probs_dir: Path) -> None:
     phase_head = None if args.phase_head.lower() == "none" else args.phase_head
     model, tokenizer, has_phase = predict_core.load_model(
         Path(args.model_path), device, phase_head)
-    overlap = args.stride < args.window_size
+    predict_options = dict(
+        window=args.window_size, stride=args.stride, overlap_avg=args.stride < args.window_size,
+        legacy_attention_mask=getattr(args, "legacy_attention_mask", False))
     probs_dir.mkdir(parents=True, exist_ok=True)
     for i, (name, seq) in enumerate(sorted(seqs.items()), 1):
         logger.info("[predict %d/%d] %s (%d bp)", i, len(seqs), name, len(seq))
         p17, phase, bnd = predict_core.predict_contig(
-            model, tokenizer, seq, device, args.batch_size, has_phase,
-            window=args.window_size, stride=args.stride, overlap_avg=overlap)
+            model, tokenizer, seq, device, args.batch_size, has_phase, **predict_options)
         rp17, rphase, rbnd = predict_core.predict_contig(
             model, tokenizer, predict_core.reverse_complement(seq), device,
-            args.batch_size, has_phase, window=args.window_size,
-            stride=args.stride, overlap_avg=overlap)
+            args.batch_size, has_phase, **predict_options)
         np.savez_compressed(
             probs_dir / cache_names[name], contig_name=np.array(name),
             fwd_probs17=p17.astype(np.float16), fwd_phase=phase, fwd_bnd=bnd,
@@ -157,6 +157,8 @@ def main() -> None:
     ap.add_argument("--probs-dir", default=None,
                     help="probability npz cache dir (default <out>.probs)")
     ap.add_argument("--batch-size", type=int, default=16)
+    ap.add_argument("--legacy-attention-mask", action="store_true",
+                    help="use the original tokenizer and dense attention mask on CUDA")
     ap.add_argument("--stride", type=int, default=predict_core.STRIDE,
                     help="window step in bp (default %(default)s). Predictions "
                          "are averaged where windows overlap.")

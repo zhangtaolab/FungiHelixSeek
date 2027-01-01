@@ -13,6 +13,7 @@ import importlib
 import logging
 import re
 import shutil
+from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -241,10 +242,52 @@ def _phase_probs(model, hidden: torch.Tensor) -> torch.Tensor:
     return torch.softmax(hidden @ weight.t() + bias, dim=-1)
 
 
+def _compact_mask_layers(model, device: torch.device):
+    """Only the bidirectional HelixSeek SDPA backbone uses this mask layout."""
+    config = getattr(model, "config", None)
+    if (device.type != "cuda"
+            or getattr(config, "model_type", None) != "HelixSeek"
+            or getattr(config, "model_mode", None) != "mlm"
+            or getattr(config, "_attn_implementation", None) != "sdpa"):
+        return ()
+    layers = getattr(getattr(model, "model", None), "layers", ())
+    return layers if any(getattr(layer, "is_linear_attn", False) for layer in layers) else ()
+
+
+def _base_lookup(tokenizer) -> np.ndarray | None:
+    """Use direct indexing only for the checkpoint's single-base ESM vocabulary."""
+    from transformers import EsmTokenizer
+
+    if type(tokenizer) is not EsmTokenizer:
+        return None
+    vocab = tokenizer.get_vocab()
+    bases = "ACGTN"
+    if {token for token in vocab if not token.startswith("<")} != set(bases):
+        return None
+    lookup = np.zeros(256, dtype=np.int64)
+    for base in bases:
+        lookup[ord(base)] = vocab[base]
+    return lookup
+
+
+def _restore_window_mask(layer, args, kwargs):
+    """Restore each layer's all-visible mask without a dense [B, 1, L, L] bias."""
+    if "attention_mask" in kwargs and kwargs["attention_mask"] is None:
+        hidden = args[0] if args else kwargs["hidden_states"]
+        if getattr(layer, "is_linear_attn", False):
+            # KDA needs a 2-D mask to retain its packed-sequence execution.
+            kwargs["attention_mask"] = hidden.new_ones(hidden.shape[:2], dtype=torch.long)
+        else:
+            # A missing bias can switch SDPA kernels and change BF16 predictions.
+            kwargs["attention_mask"] = hidden.new_zeros((1, 1, 1, hidden.shape[1]))
+    return args, kwargs
+
+
 @torch.inference_mode()
 def predict_contig(model, tokenizer, seq: str, device: torch.device,
                    batch_size: int, has_phase: bool, window: int = WINDOW,
-                   stride: int = STRIDE, overlap_avg: bool = True):
+                   stride: int = STRIDE, overlap_avg: bool = True, *,
+                   legacy_attention_mask: bool = False):
     """Per-base 17-class probabilities, 4-class phase probabilities and
     boundary scores for one contig."""
     # Preserve one token per base, including runs of IUPAC ambiguity codes.
@@ -256,18 +299,30 @@ def predict_contig(model, tokenizer, seq: str, device: torch.device,
     acc_bnd = np.zeros(length, dtype=np.float64)
     counts = np.zeros(length, dtype=np.float64)
     use_amp = device.type == "cuda"
+    layers = () if legacy_attention_mask else _compact_mask_layers(model, device)
+    lookup = _base_lookup(tokenizer) if layers else None
 
     for batch_start in range(0, len(starts), batch_size):
         batch = starts[batch_start:batch_start + batch_size]
         windows = [seq[s:s + window] for s in batch]
-        enc = tokenizer(windows, return_tensors="pt", padding=True,
-                        add_special_tokens=False)
-        input_ids = enc["input_ids"].to(device)
-        attention_mask = enc["attention_mask"].to(device)
-
-        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
-            out = model(input_ids=input_ids, attention_mask=attention_mask,
-                        output_hidden_states=has_phase)
+        with ExitStack() as hooks:
+            # Only equal-length, single-base windows are guaranteed to need no padding.
+            if lookup is not None and all(len(w) == len(windows[0]) for w in windows):
+                bases = np.frombuffer("".join(windows).encode("ascii"), dtype=np.uint8)
+                ids = lookup[bases].reshape(len(batch), -1)
+                input_ids = torch.as_tensor(ids, device=device)
+                attention_mask = None
+                for layer in layers:
+                    hooks.enter_context(
+                        layer.register_forward_pre_hook(_restore_window_mask, with_kwargs=True))
+            else:
+                enc = tokenizer(windows, return_tensors="pt", padding=True,
+                                add_special_tokens=False)
+                input_ids = enc["input_ids"].to(device)
+                attention_mask = enc["attention_mask"].to(device)
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
+                out = model(input_ids=input_ids, attention_mask=attention_mask,
+                            output_hidden_states=has_phase)
 
         probs = out.logits.float().softmax(dim=-1).cpu().numpy()
         bnd = probs[:, :, list(BOUNDARY_LABELS)].sum(axis=-1)

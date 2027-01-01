@@ -49,6 +49,7 @@ The first word after `>` in each header must be unique.
 | `--length-priors` | Supply a different NPZ file with intron and exon length priors. |
 | `--device` | The script selects a device automatically. Use `--device cuda:0` to select the first GPU. |
 | `--batch-size` | Defaults to 16. Try `--batch-size 2` if you run out of GPU memory. |
+| `--legacy-attention-mask` | Use the original tokenizer and dense attention mask to reproduce earlier CUDA runs. The default uses direct base lookup and compact masks for equal-length windows with the bundled model. |
 | `--stride` | By default, 8,192 bp windows advance by 4,096 bp (50% overlap). Use `--stride 2048` for 75% overlap. |
 | `--decoder` | Splice-Graph is the default. Use `--decoder hmm` to select the HMM. |
 | `--pad` | Gene and mRNA spans extend by up to 200 bp on each side. Use `--pad 0` for unpadded spans. Exon, CDS and UTR coordinates stay the same. |
